@@ -919,7 +919,6 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
   .gb-grid--extras .gb-card-body{padding:10px 11px 12px}
 }
 </style>
-  <link rel="preload" as="image" href="https://res.cloudinary.com/dy1yckjcj/image/upload/w_1600,c_limit,q_auto,f_auto/v1780699131/diamantina/laqavbxqgax6h1kq0qz0.png" fetchpriority="high">
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://diamantina-galeria-default-rtdb.firebaseio.com" crossorigin>
@@ -2546,12 +2545,15 @@ function applyApariencia(d) {
   if (d.heroBg) {
     const heroImg = document.getElementById('hero-v2-img');
     const heroBgOptimizada = (typeof optimizeImg === 'function') ? optimizeImg(d.heroBg, 1600) : d.heroBg;
-    // Evitar re-asignar la misma URL: previene un repintado/"reload" visible de la foto
-    if (heroImg && heroImg.src !== heroBgOptimizada) heroImg.src = heroBgOptimizada;
-    if (typeof setHeroBackdrop === 'function') setHeroBackdrop(heroBgOptimizada);
     const hero = document.querySelector('.hero');
+    const bannerMode = !!(hero && hero.classList.contains('banner-mode'));
+    // En modo banner la imagen la controla el propio banner (bienvenida / carrusel /
+    // aviso de vacaciones). NO dejar que un heroBg viejo de "apariencia" (p. ej. una
+    // URL de Cloudinary caída que da 404) pise la foto y la deje rota en PC.
+    if (heroImg && !bannerMode && heroImg.src !== heroBgOptimizada) heroImg.src = heroBgOptimizada;
+    if (typeof setHeroBackdrop === 'function' && !bannerMode) setHeroBackdrop(heroBgOptimizada);
     if (hero) {
-      if (hero.classList.contains('banner-mode')) {
+      if (bannerMode) {
         // Modo banner: la imagen es un <img> normal, no hace falta (ni conviene) duplicarla de fondo
         hero.style.backgroundImage = 'none';
       } else {
