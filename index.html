@@ -1881,6 +1881,7 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
     <div style="display:flex">
     <button id="atab-admin" onclick="switchAdminTab('admin')" style="padding:10px 18px;border:none;border-bottom:3px solid var(--rose);background:none;font-family:DM Sans,sans-serif;font-size:14px;font-weight:500;color:var(--rose);cursor:pointer;margin-bottom:-2px;transition:all 0.2s">⚙️ Administración</button>
     <button id="atab-pedidos" onclick="switchAdminTab('pedidos')" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;font-family:DM Sans,sans-serif;font-size:14px;font-weight:500;color:var(--ink-mid);cursor:pointer;margin-bottom:-2px;transition:all 0.2s">📦 Pedidos</button>
+    <button id="atab-stats" onclick="switchAdminTab('stats')" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;font-family:DM Sans,sans-serif;font-size:14px;font-weight:500;color:var(--ink-mid);cursor:pointer;margin-bottom:-2px;transition:all 0.2s">📊 Analíticas</button>
     <button id="atab-clientes" onclick="switchAdminTab('clientes')" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;font-family:DM Sans,sans-serif;font-size:14px;font-weight:500;color:var(--ink-mid);cursor:pointer;margin-bottom:-2px;transition:all 0.2s">👥 Clientes</button>
     <button id="atab-config" onclick="switchAdminTab('config')" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;font-family:DM Sans,sans-serif;font-size:14px;font-weight:500;color:var(--ink-mid);cursor:pointer;margin-bottom:-2px;transition:all 0.2s">🎨 Tienda</button>
     <button id="atab-cajas" onclick="switchAdminTab('cajas')" style="padding:10px 18px;border:none;border-bottom:3px solid transparent;background:none;font-family:DM Sans,sans-serif;font-size:14px;font-weight:500;color:var(--ink-mid);cursor:pointer;margin-bottom:-2px;transition:all 0.2s">🎁 Cajas de regalo</button>
@@ -2330,6 +2331,82 @@ const BACKEND = "https://diamantina-backend.onrender.com";
 
 const app = firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
+
+// ── ANALÍTICAS PROPIAS (se guardan en tu Firebase, se ven en Admin ▸ Analíticas) ──
+// No usa Google Analytics ni cookies de terceros. Cuenta visitas, vistas de producto,
+// agregados al carrito, búsquedas y categorías. NO cuenta la actividad del admin logueado.
+window.Analytics = (function(){
+  var INC = (firebase && firebase.database && firebase.database.ServerValue && firebase.database.ServerValue.increment)
+    ? firebase.database.ServerValue.increment : null;
+  function hoy(){
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0'+(d.getMonth()+1)).slice(-2) + '-' + ('0'+d.getDate()).slice(-2);
+  }
+  function esAdmin(){ try { return !!firebase.auth().currentUser; } catch(e){ return false; } }
+  function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+  function lsSet(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+  function ssGet(k){ try { return sessionStorage.getItem(k); } catch(e){ return null; } }
+  function ssSet(k,v){ try { sessionStorage.setItem(k,v); } catch(e){} }
+  function esMovil(){
+    try { return (window.matchMedia && window.matchMedia('(max-width:768px)').matches) || /Mobi|Android/i.test(navigator.userAgent||''); }
+    catch(e){ return false; }
+  }
+  function slug(s){
+    return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')
+      .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
+  }
+  function bump(path, fields){ if (!INC) return; try { db.ref('analytics/'+path).update(fields); } catch(e){} }
+
+  function visita(){
+    if (!INC || esAdmin()) return;
+    var d = hoy(), dia = {};
+    if (!ssGet('diam_sesion')){                  // 1 visita por sesión (no cada recarga)
+      ssSet('diam_sesion','1');
+      dia.visitas = INC(1);
+      dia[esMovil() ? 'movil' : 'pc'] = INC(1);
+    }
+    if (lsGet('diam_vday') !== d){                // visitante único por día
+      lsSet('diam_vday', d);
+      dia.visitantes = INC(1);
+    }
+    if (Object.keys(dia).length) bump('dias/'+d, dia);
+  }
+  function verProducto(p){
+    if (!INC || !p || esAdmin()) return;
+    bump('dias/'+hoy(), { productos: INC(1) });
+    bump('productos/'+slug(p.id || p.name || 'prod'), { nombre: (p.name||p.nombre||'Producto'), views: INC(1) });
+  }
+  function carrito(p){
+    if (!INC || !p || esAdmin()) return;
+    bump('dias/'+hoy(), { carrito: INC(1) });
+    bump('productos/'+slug(p.id || p.name || 'prod'), { nombre: (p.name||p.nombre||'Producto'), carrito: INC(1) });
+  }
+  var _bTimer = null, _bUlt = '';
+  function busqueda(q){
+    if (!INC || esAdmin()) return;
+    q = String(q||'').trim();
+    if (q.length < 2) return;
+    clearTimeout(_bTimer);
+    _bTimer = setTimeout(function(){
+      if (q === _bUlt) return;                    // evita repetir el mismo término
+      _bUlt = q;
+      var s = slug(q);
+      if (s) bump('busquedas/'+s, { q: q, n: INC(1) });
+    }, 1200);
+  }
+  function categoria(cat){
+    if (!INC || esAdmin() || !cat || cat === 'Todas') return;
+    var s = slug(cat);
+    if (s) bump('categorias/'+s, { cat: cat, n: INC(1) });
+  }
+  function wa(){
+    if (!INC || esAdmin()) return;
+    bump('dias/'+hoy(), { wa: INC(1) });
+  }
+  return { visita:visita, verProducto:verProducto, carrito:carrito, busqueda:busqueda, categoria:categoria, wa:wa, hoy:hoy };
+})();
+try { setTimeout(function(){ Analytics.visita(); }, 1500); } catch(e){}
+
 // Desactivar la restauración automática de scroll del navegador (la manejamos nosotros)
 try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch(e){}
 
@@ -2602,6 +2679,7 @@ window.heroBannerGo = function(dest) {
   // Categoría de la tienda: muestra la tienda, filtra y baja directo a los productos
   if (dest.indexOf('cat:') === 0) {
     const cat = dest.slice(4);
+    try { Analytics.categoria(cat); } catch(e){}
     if (typeof showPage === 'function') showPage('tienda');
     setTimeout(function(){
       // Aplicar el filtro de categoría
@@ -2895,7 +2973,7 @@ function cargarBannerAdmin(d) {
 window.cargarBannerAdmin = cargarBannerAdmin;
 
 window.switchAdminTab = function(tab) {
-  const tabs = ['admin','pedidos','clientes','config','cajas'];
+  const tabs = ['admin','pedidos','stats','clientes','config','cajas'];
   tabs.forEach(t => {
     const btn = document.getElementById('atab-' + t);
     const panel = document.getElementById('admin-tab-' + t);
@@ -2903,12 +2981,214 @@ window.switchAdminTab = function(tab) {
     if (panel) panel.style.display = t === tab ? 'block' : 'none';
   });
   if (tab === 'pedidos') renderPedidos();
+  if (tab === 'stats') renderStats();
   if (tab === 'clientes') renderClientes(true);
   if (tab === 'config') loadConfig();
   if (tab === 'cajas') gbadmRenderList();
 };
 
+// ── ANALÍTICAS: panel del admin ──
+window.renderStats = function() {
+  const body = document.getElementById('stats-body');
+  if (!body) return;
+  const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const nf = n => (Number(n)||0).toLocaleString('es-AR');
+  const ymd = d => d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+  const lastDays = n => { const a=[], base=new Date(); for(let i=n-1;i>=0;i--){ const d=new Date(base); d.setDate(base.getDate()-i); a.push(ymd(d)); } return a; };
+  body.innerHTML = '<div style="text-align:center;padding:40px;color:var(--ink-mid)">Cargando…</div>';
+
+  db.ref('analytics').once('value').then(snap => {
+    const data = snap.val() || {};
+    const dias = data.dias || {};
+    const sum = (days, f) => days.reduce((s,k) => s + ((dias[k] && Number(dias[k][f])) || 0), 0);
+    const d7 = lastDays(7), d14 = lastDays(14), d30 = lastDays(30);
+    const hoy = window.Analytics ? Analytics.hoy() : ymd(new Date());
+    const vHoy  = (dias[hoy] && dias[hoy].visitas) || 0;
+    const visHoy= (dias[hoy] && dias[hoy].visitantes) || 0;
+    const v7 = sum(d7,'visitas'), v30 = sum(d30,'visitas');
+    const uniq30 = sum(d30,'visitantes');
+    const pv30 = sum(d30,'productos'), car30 = sum(d30,'carrito'), wa30 = sum(d30,'wa');
+    const pc30 = sum(d30,'pc'), mov30 = sum(d30,'movil');
+
+    // Productos
+    const slug = s => String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
+    const prods = data.productos || {};
+    const plist = Object.keys(prods).map(k => { const o=prods[k]||{}; return { nombre:o.nombre||k, views:Number(o.views)||0, carrito:Number(o.carrito)||0 }; });
+    const plistFull = plist.slice().sort((a,b)=>b.views-a.views);          // completo (para CSV)
+    const topViews = plist.filter(p=>p.views>0).sort((a,b)=>b.views-a.views).slice(0,10);
+    const topCarr  = plist.filter(p=>p.carrito>0).sort((a,b)=>b.carrito-a.carrito).slice(0,8);
+    // Productos SIN ninguna vista (del catálogo real, comparando contra lo registrado)
+    const catalogo = (typeof products !== 'undefined' && Array.isArray(products)) ? products : [];
+    const sinVistas = catalogo
+      .filter(p => p && (p.estado !== 'oculto'))
+      .filter(p => { const a = prods[slug(p.id || p.name)]; return !a || !(Number(a.views) > 0); })
+      .map(p => p.name || 'Producto');
+    // Búsquedas
+    const bus = data.busquedas || {};
+    const blistFull = Object.keys(bus).map(k=>{ const o=bus[k]||{}; return { q:o.q||k, n:Number(o.n)||0 }; }).filter(b=>b.n>0).sort((a,b)=>b.n-a.n);
+    const blist = blistFull.slice(0,12);
+    // Categorías
+    const cats = data.categorias || {};
+    const clist = Object.keys(cats).map(k=>{ const o=cats[k]||{}; return { cat:o.cat||k, n:Number(o.n)||0 }; }).filter(c=>c.n>0).sort((a,b)=>b.n-a.n);
+    // Guardar para exportar a CSV
+    window._statsCache = { plistFull, blistFull };
+
+    const hayDatos = v30 || pv30 || plist.length || blist.length || clist.length || vHoy;
+    if (!hayDatos) {
+      body.innerHTML = '<div style="background:#fff;border:1px solid #ececec;border-radius:12px;padding:28px;text-align:center">'
+        + '<div style="font-size:40px">📊</div>'
+        + '<div style="font-size:16px;font-weight:600;color:var(--ink);margin-top:8px">Todavía no hay datos</div>'
+        + '<div style="font-size:13px;color:var(--ink-mid);margin-top:6px;line-height:1.55;max-width:460px;margin-left:auto;margin-right:auto">Las métricas empiezan a cargarse a medida que la gente visita la tienda. Volvé en unas horas.<br>Si después de varias visitas sigue vacío, revisá las <b>reglas de Firebase</b> (ver nota al pie de esta pestaña).</div>'
+        + '</div>' + reglasNota();
+      return;
+    }
+
+    const card = (label, val, sub) => '<div style="background:#fff;border:1px solid #ececec;border-radius:12px;padding:14px 16px;flex:1;min-width:130px">'
+      + '<div style="font-size:12px;color:var(--ink-mid)">'+label+'</div>'
+      + '<div style="font-size:26px;font-weight:700;color:var(--ink);line-height:1.1;margin-top:4px">'+val+'</div>'
+      + (sub ? '<div style="font-size:11px;color:var(--ink-mid);margin-top:3px">'+sub+'</div>' : '') + '</div>';
+
+    // Gráfico de barras: visitas últimos 14 días
+    const maxV = Math.max(1, ...d14.map(k => (dias[k] && Number(dias[k].visitas)) || 0));
+    const barras = d14.map(k => {
+      const v = (dias[k] && Number(dias[k].visitas)) || 0;
+      const h = Math.max(2, Math.round(v / maxV * 100));
+      return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%" title="'+k+': '+v+' visitas">'
+        + '<div style="font-size:9px;color:var(--ink-mid);font-weight:600">'+(v||'')+'</div>'
+        + '<div style="width:100%;max-width:26px;background:linear-gradient(180deg,var(--rose),var(--rose-light,#e39ab5));border-radius:4px 4px 0 0;height:'+h+'%"></div>'
+        + '<div style="font-size:9px;color:var(--ink-mid)">'+k.slice(8)+'/'+k.slice(5,7)+'</div></div>';
+    }).join('');
+
+    const tabla = (titulo, filas, cols) => {
+      if (!filas.length) return '';
+      let h = '<div style="background:#fff;border:1px solid #ececec;border-radius:12px;padding:14px 16px">'
+        + '<div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:10px">'+titulo+'</div>'
+        + '<table style="width:100%;border-collapse:collapse;font-size:13px">';
+      filas.forEach((f,i) => {
+        h += '<tr style="border-top:'+(i?'1px solid #f0f0f0':'none')+'">';
+        cols.forEach((c,ci) => {
+          h += '<td style="padding:7px 4px;'+(ci===0?'color:var(--ink)':'color:var(--ink-mid);text-align:right;white-space:nowrap')+'">'+c(f,i)+'</td>';
+        });
+        h += '</tr>';
+      });
+      return h + '</table></div>';
+    };
+
+    let html = '';
+    // KPIs
+    html += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">'
+      + card('Visitas hoy', nf(vHoy), visHoy ? nf(visHoy)+' visitantes únicos' : '')
+      + card('Visitas (7 días)', nf(v7))
+      + card('Visitas (30 días)', nf(v30), uniq30 ? nf(uniq30)+' únicos' : '')
+      + card('Vistas de producto (30d)', nf(pv30))
+      + card('Agregados al carrito (30d)', nf(car30), pv30 ? Math.round(car30/pv30*100)+'% de las vistas' : '')
+      + card('Consultas WhatsApp (30d)', nf(wa30))
+      + '</div>';
+
+    // Gráfico
+    html += '<div style="background:#fff;border:1px solid #ececec;border-radius:12px;padding:16px;margin-bottom:14px">'
+      + '<div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:12px">Visitas · últimos 14 días</div>'
+      + '<div style="display:flex;align-items:flex-end;gap:5px;height:140px">'+barras+'</div></div>';
+
+    // Dispositivo
+    if (pc30 || mov30) {
+      const tot = pc30 + mov30 || 1;
+      const pPc = Math.round(pc30/tot*100), pMo = 100 - pPc;
+      html += '<div style="background:#fff;border:1px solid #ececec;border-radius:12px;padding:16px;margin-bottom:14px">'
+        + '<div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:10px">Dispositivo (30 días)</div>'
+        + '<div style="display:flex;height:22px;border-radius:999px;overflow:hidden;background:#f0f0f0">'
+        + '<div style="width:'+pMo+'%;background:var(--rose);display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:600">'+(pMo>12?'📱 '+pMo+'%':'')+'</div>'
+        + '<div style="width:'+pPc+'%;background:#9aa7b4;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:600">'+(pPc>12?'💻 '+pPc+'%':'')+'</div>'
+        + '</div>'
+        + '<div style="font-size:11.5px;color:var(--ink-mid);margin-top:6px">📱 Móvil: '+nf(mov30)+' · 💻 PC: '+nf(pc30)+'</div></div>';
+    }
+
+    // Tablas en 2 columnas
+    html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">';
+    html += tabla('🔥 Productos más vistos', topViews, [
+      (f,i) => '<b style="color:var(--rose)">'+(i+1)+'.</b> '+esc(f.nombre),
+      f => nf(f.views)+' 👁',
+      f => f.carrito ? '<span style="color:var(--rose)">'+nf(f.carrito)+' 🛒</span>' : '<span style="color:#ccc">0 🛒</span>'
+    ]);
+    html += tabla('🛒 Más agregados al carrito', topCarr, [
+      (f,i) => '<b style="color:var(--rose)">'+(i+1)+'.</b> '+esc(f.nombre),
+      f => nf(f.carrito)+' 🛒'
+    ]);
+    html += tabla('🔎 Búsquedas más populares', blist, [
+      (f,i) => '<b style="color:var(--rose)">'+(i+1)+'.</b> '+esc(f.q),
+      f => nf(f.n)+'×'
+    ]);
+    html += tabla('🏷️ Categorías más vistas', clist, [
+      (f,i) => '<b style="color:var(--rose)">'+(i+1)+'.</b> '+esc(f.cat),
+      f => nf(f.n)+'×'
+    ]);
+    html += '</div>';
+
+    // Productos sin ninguna vista (sólo tiene sentido si ya hay vistas registradas)
+    if (pv30 || plist.some(p=>p.views>0)) {
+      if (sinVistas.length) {
+        html += '<div style="background:#fff;border:1px solid #ececec;border-radius:12px;padding:14px 16px;margin-top:14px">'
+          + '<div style="font-size:14px;font-weight:600;color:var(--ink);margin-bottom:4px">👻 Productos que nadie vio todavía <span style="color:var(--ink-mid);font-weight:500">('+sinVistas.length+')</span></div>'
+          + '<div style="font-size:12px;color:var(--ink-mid);margin-bottom:10px">Están publicados pero nadie los abrió. Quizás convenga mejorar la foto, el precio o moverlos a otra categoría.</div>'
+          + '<div style="display:flex;flex-wrap:wrap;gap:7px">'
+          + sinVistas.map(n => '<span style="background:var(--rose-pale,#fdf0f4);color:var(--ink);border:1px solid #f0dde4;border-radius:999px;padding:4px 11px;font-size:12.5px">'+esc(n)+'</span>').join('')
+          + '</div></div>';
+      } else if (catalogo.length) {
+        html += '<div style="background:#f3fbf4;border:1px solid #cde9d2;border-radius:12px;padding:14px 16px;margin-top:14px;font-size:13px;color:#2e7d43">✅ Todos tus productos publicados recibieron al menos una vista.</div>';
+      }
+    }
+
+    html += reglasNota();
+    body.innerHTML = html;
+  }).catch(err => {
+    body.innerHTML = '<div style="background:#fff3f3;border:1px solid #f3c2c2;border-radius:12px;padding:20px;color:#a33">'
+      + '<b>No se pudieron leer las analíticas.</b><br><span style="font-size:13px">Probablemente las reglas de Firebase no permiten leer <code>analytics</code> al usuario admin. Revisá la nota de abajo.</span></div>'
+      + reglasNota();
+  });
+
+  function reglasNota() {
+    return '<details style="margin-top:16px;background:#fafafa;border:1px solid #ececec;border-radius:10px;padding:10px 14px">'
+      + '<summary style="cursor:pointer;font-size:12.5px;color:var(--ink-mid);font-weight:600">⚙️ ¿No aparecen datos? Reglas de Firebase necesarias</summary>'
+      + '<div style="font-size:12.5px;color:var(--ink-mid);line-height:1.6;margin-top:8px">'
+      + 'Para que las visitas se registren, en <b>Firebase ▸ Realtime Database ▸ Reglas</b> tiene que existir el nodo <code>analytics</code> con escritura pública y lectura sólo para vos (admin logueado):'
+      + '<pre style="background:#1e1e2e;color:#cde;padding:10px 12px;border-radius:8px;overflow:auto;font-size:11.5px;margin-top:6px">"analytics": {\n  ".read": "auth != null",\n  ".write": true\n}</pre>'
+      + 'Va dentro de <code>"rules"</code>, al mismo nivel que tus otros nodos. La escritura es pública porque los visitantes no están logueados; sólo guarda contadores (sin datos personales).'
+      + '</div></details>';
+  }
+};
+
+// ── ANALÍTICAS: exportar a CSV (se abre en Excel/Sheets) ──
+window.descargarCSV = function(nombre, filas) {
+  try {
+    const esc = v => { v = String(v==null?'':v); return /[",\n\r;]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+    const csv = '﻿' + filas.map(r => r.map(esc).join(',')).join('\r\n');   // BOM para que Excel lea acentos
+    const blob = new Blob([csv], { type:'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = nombre; document.body.appendChild(a); a.click();
+    setTimeout(() => { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch(e){} }, 150);
+  } catch(e) { showToast('No se pudo exportar', 'error'); }
+};
+window.exportarStatsCSV = function(tipo) {
+  const c = window._statsCache || {};
+  const fecha = (window.Analytics ? Analytics.hoy() : '');
+  if (tipo === 'productos') {
+    const rows = (c.plistFull || []);
+    if (!rows.length) { showToast('No hay datos de productos todavía'); return; }
+    const filas = [['Producto','Vistas','Agregados al carrito','Conversion %']];
+    rows.forEach(p => filas.push([p.nombre, p.views, p.carrito, p.views ? Math.round(p.carrito/p.views*100) : 0]));
+    descargarCSV('diamantina-productos-' + fecha + '.csv', filas);
+  } else if (tipo === 'busquedas') {
+    const rows = (c.blistFull || []);
+    if (!rows.length) { showToast('No hay búsquedas registradas todavía'); return; }
+    const filas = [['Busqueda','Veces']];
+    rows.forEach(b => filas.push([b.q, b.n]));
+    descargarCSV('diamantina-busquedas-' + fecha + '.csv', filas);
+  }
+};
+
 window.abrirWA = function() {
+  try { Analytics.wa(); } catch(e){}
   const num = window._waNumber || '541155627689';
   const msg = generarMensajeWA();
   window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(msg), '_blank');
@@ -3156,6 +3436,7 @@ db.ref('productos').on('value', (snap) => {
 // ── FILTER ──
 window.setFilter = function(cat, btn) {
   activeFilter = cat;
+  try { Analytics.categoria(cat); } catch(e){}
   document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
   // Also sync cat-cards
@@ -3723,6 +4004,7 @@ window.openProdModal = function(id) {
   const p = products.find(x => x.id === id) || (window._allProducts && window._allProducts[id] ? Object.assign({id}, window._allProducts[id]) : null);
   if (!p) return;
   currentProd = p;
+  try { Analytics.verProducto(p); } catch(e){}
   // Guardar posición del scroll para restaurarla al cerrar
   window._scrollAntesModal = window.scrollY || window.pageYOffset || 0;
   // Guardar estado del catálogo (página + scroll) por si el navegador recarga al volver
@@ -4210,6 +4492,7 @@ function addToCart(p, talla, color, forceQty) {
   if (existing) { existing.qty += qty; }
   else cart.push({ key, id: p.id, prodId: p.id, name: displayName, price: precio, precioOriginal: p.price, descuento: p.descuento||0, img: p.img, cat: p.cat, talla, color: color || null, qty });
   saveCart(); updateCartUI();
+  try { Analytics.carrito(p); } catch(e){}
   showToast(displayName + ' agregado al carrito ✦');
   toggleCart(true);
   // Meta Pixel: AddToCart
@@ -6282,7 +6565,7 @@ function renderResenasDestacadas(lista) {
 }
 
 
-window.buscarProductos = function(q) { searchQuery = q.toLowerCase().trim(); renderCatalog(); renderOfertas(); };
+window.buscarProductos = function(q) { searchQuery = q.toLowerCase().trim(); try { Analytics.busqueda(q); } catch(e){} renderCatalog(); renderOfertas(); };
 window.limpiarBusqueda = function() {
   const el = document.getElementById('buscador-tienda');
   if (el) el.value = '';
@@ -6305,6 +6588,7 @@ window.setCatCard = function(el, cat) {
   document.querySelectorAll('.cat-card').forEach(c => c.classList.remove('active'));
   el.classList.add('active');
   activeFilter = cat;
+  try { Analytics.categoria(cat); } catch(e){}
   renderCatalog();
 };
 
@@ -8224,6 +8508,22 @@ if (_navLogo && _loaderLogo) _loaderLogo.src = _navLogo.src;
 })();
 </script>
 <!-- end admin-tab-admin -->
+
+  <!-- TAB ANALÍTICAS -->
+  <div id="admin-tab-stats" style="display:none">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px">
+      <div>
+        <h2 style="font-family:Playfair Display,serif;font-size:24px;color:var(--ink);margin:0">📊 Analíticas de la tienda</h2>
+        <div style="font-size:12.5px;color:var(--ink-mid);margin-top:3px">Visitas, productos más vistos, búsquedas y más. No cuenta tu actividad como admin.</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button onclick="exportarStatsCSV('productos')" style="padding:9px 14px;background:#fff;border:1px solid var(--rose);border-radius:var(--radius-sm);color:var(--rose);font-family:DM Sans,sans-serif;font-size:13px;font-weight:600;cursor:pointer">⬇ Productos CSV</button>
+        <button onclick="exportarStatsCSV('busquedas')" style="padding:9px 14px;background:#fff;border:1px solid var(--rose);border-radius:var(--radius-sm);color:var(--rose);font-family:DM Sans,sans-serif;font-size:13px;font-weight:600;cursor:pointer">⬇ Búsquedas CSV</button>
+        <button onclick="renderStats()" style="padding:9px 18px;background:var(--rose);border:none;border-radius:var(--radius-sm);color:#fff;font-family:DM Sans,sans-serif;font-size:13px;font-weight:600;cursor:pointer">↻ Actualizar</button>
+      </div>
+    </div>
+    <div id="stats-body"><div style="text-align:center;padding:40px;color:var(--ink-mid)">Cargando…</div></div>
+  </div>
 
   <!-- TAB CONFIG -->
   <div id="admin-tab-config" style="display:none">
