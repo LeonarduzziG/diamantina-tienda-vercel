@@ -1073,8 +1073,9 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
     <div style="display:flex;gap:8px;max-width:600px;margin:0 auto">
       <div style="position:relative;flex:1">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--rose)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);pointer-events:none"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-        <input type="text" id="buscador-tienda" placeholder="Buscar productos..." oninput="buscarProductos(this.value)" style="width:100%;padding:10px 12px 10px 44px;border:1px solid var(--border-strong);border-radius:999px;background:var(--surface-2);font-family:DM Sans,sans-serif;font-size:14px;color:var(--ink);outline:none;transition:border-color 0.2s">
+        <input type="text" id="buscador-tienda" placeholder="Buscar productos..." enterkeyhint="search" oninput="buscarProductos(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();irABusqueda();}" style="width:100%;padding:10px 12px 10px 44px;border:1px solid var(--border-strong);border-radius:999px;background:var(--surface-2);font-family:DM Sans,sans-serif;font-size:14px;color:var(--ink);outline:none;transition:border-color 0.2s">
       </div>
+      <button onclick="irABusqueda()" style="padding:7px 18px;border:none;border-radius:999px;background:var(--rose);font-family:DM Sans,sans-serif;font-size:13px;font-weight:600;color:#fff;cursor:pointer;white-space:nowrap">🔍 Buscar</button>
       <button onclick="toggleBuscador()" style="padding:7px 16px;border:1px solid var(--border-strong);border-radius:999px;background:transparent;font-family:DM Sans,sans-serif;font-size:13px;color:var(--ink-mid);cursor:pointer;white-space:nowrap">Cerrar</button>
     </div>
   </div>
@@ -6611,6 +6612,13 @@ function renderResenasDestacadas(lista) {
 
 
 window.buscarProductos = function(q) { searchQuery = q.toLowerCase().trim(); try { Analytics.busqueda(q); } catch(e){} renderCatalog(); renderOfertas(); };
+// Ejecuta la búsqueda y baja a los resultados (botón "Buscar" y Enter en PC)
+window.irABusqueda = function() {
+  const inp = document.getElementById('buscador-tienda');
+  if (inp) { buscarProductos(inp.value); inp.blur(); }   // blur cierra el teclado en el celu
+  const dest = document.getElementById('catalog');
+  if (dest) dest.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
 window.limpiarBusqueda = function() {
   const el = document.getElementById('buscador-tienda');
   if (el) el.value = '';
