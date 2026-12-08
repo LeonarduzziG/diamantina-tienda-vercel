@@ -3494,8 +3494,7 @@ window.renderCatalog = function() {
   const filtroColorGroup = window.activeColorGroup || '';
   let list = products.filter(p => {
     if (activeFilter !== 'Todas' && p.cat !== activeFilter) return false;
-    const _kw = ((p.keywords || '') + ',' + (_CAT_KEYWORDS[p.cat] || '')).toLowerCase();
-    if (searchQuery && !p.name.toLowerCase().includes(searchQuery) && !p.cat.toLowerCase().includes(searchQuery) && !_kw.includes(searchQuery) && !(p.desc||'').toLowerCase().includes(searchQuery)) return false;
+    if (searchQuery && !_matchSearch((p.name||'')+' '+(p.cat||'')+' '+(p.keywords||'')+' '+(_CAT_KEYWORDS[p.cat]||'')+' '+(p.desc||''), searchQuery)) return false;
     if (filtroTalla && !(p.tallas||[]).includes(filtroTalla)) return false;
     if (window.quickTallaGroup) {
       const equivalentes = TALLE_EQUIVALENCIAS[window.quickTallaGroup] || [window.quickTallaGroup];
@@ -3905,7 +3904,7 @@ window.ofertasScroll = function(dir) {
   pausarAutoScroll('ofertas-grid');
 };
 window.renderOfertas = function() {
-  const ofertasList = shuffleDiario(products.filter(p => p.descuento > 0 && p.estado !== 'agotado' && (!searchQuery || p.name.toLowerCase().includes(searchQuery) || p.cat.toLowerCase().includes(searchQuery) || ((p.keywords||'')+','+(_CAT_KEYWORDS[p.cat]||'')).toLowerCase().includes(searchQuery))));
+  const ofertasList = shuffleDiario(products.filter(p => p.descuento > 0 && p.estado !== 'agotado' && (!searchQuery || _matchSearch((p.name||'')+' '+(p.cat||'')+' '+(p.keywords||'')+' '+(_CAT_KEYWORDS[p.cat]||''), searchQuery))));
   const el = document.getElementById('ofertas-grid');
   const countEl = document.getElementById('ofertas-count');
   const section = document.getElementById('ofertas-section');
@@ -5048,13 +5047,59 @@ window.removeImg = i => {
   renderAdminThumbs();
 };
 
+// Normaliza texto para buscar: minúsculas y sin acentos (corpiño → corpino)
+function _normTxt(s){ return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); }
+// Distancia de edición (Levenshtein) acotada: para tolerar errores de tipeo.
+function _lev(a, b){
+  const m = a.length, n = b.length;
+  if (Math.abs(m - n) > 2) return 3;             // nunca necesitamos más de 2
+  const dp = new Array(n + 1);
+  for (let j = 0; j <= n; j++) dp[j] = j;
+  for (let i = 1; i <= m; i++){
+    let prev = dp[0]; dp[0] = i;
+    for (let j = 1; j <= n; j++){
+      const tmp = dp[j];
+      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + (a.charCodeAt(i-1) === b.charCodeAt(j-1) ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return dp[n];
+}
+// Coincidencia de búsqueda tolerante a plural, acentos y errores de tipeo
+// (bombacha ↔ bombachas, media ↔ medias, bombasha ≈ bombacha, conjnto ≈ conjunto).
+// Si la frase entera aparece, matchea; si no, deben matchear TODAS las palabras (por raíz o aproximación).
+function _matchSearch(hay, q){
+  hay = _normTxt(hay); q = _normTxt(q).trim();
+  if (!q) return true;
+  if (hay.indexOf(q) !== -1) return true;
+  const stem = w => w.replace(/(es|s)$/,'');                 // saca plural simple
+  const hayWords = hay.split(/[^a-z0-9]+/).filter(Boolean).map(stem);
+  const qWords = q.split(/[^a-z0-9]+/).filter(Boolean);
+  if (!qWords.length) return true;
+  return qWords.every(qw => {
+    if (hay.indexOf(qw) !== -1) return true;                  // coincidencia directa (parcial)
+    const qs = stem(qw);
+    // raíz exacta o prefijo
+    if (hayWords.some(hw => hw === qs || (qs.length >= 4 && hw.length >= 4 && (hw.indexOf(qs) === 0 || qs.indexOf(hw) === 0)))) return true;
+    // tolerancia a errores de tipeo (fuzzy): 1 error si 4-6 letras, 2 si 7+
+    if (qs.length < 4) return false;
+    const tol = qs.length >= 7 ? 2 : 1;
+    return hayWords.some(hw => hw.length >= 4 && Math.abs(hw.length - qs.length) <= tol && _lev(hw, qs) <= tol);
+  });
+}
+window._matchSearch = _matchSearch;
+
 const _CAT_KEYWORDS = {
-  'Colaless': 'colaless, less, bombacha, tanga, bombis, ropa interior, calza, culotte',
-  'Conjuntos': 'conjunto, set, lencería, ropa interior, juego',
-  'Tops': 'top, corpiño, sujetador, bralette, corset, bustier, sostén',
-  'Bodys': 'body, enterito, bodysuit, malla, mono, catsuit',
-  'Babydoll': 'babydoll, camisón, vestido, negligé, lencería sexy, pijama',
-  'Bikinis': 'bikini, malla, traje de baño, bañador, trikini, verano'
+  'Colaless': 'colaless, cola less, less, bombacha, bombachita, bombachas, tanga, tangas, colales, bombis, hilo, ropa interior, calza, culotte, less cola',
+  'Conjuntos': 'conjunto, conjuntos, set, sets, lencería, ropa interior, juego, combo, corpiño y bombacha',
+  'Tops': 'top, tops, corpiño, corpiños, sujetador, bralette, bralete, corset, corsette, bustier, sostén, soutien, brasier, ajustador',
+  'Bodys': 'body, bodys, bodie, bodies, enterito, bodysuit, malla, mono, catsuit, enteriza',
+  'Babydoll': 'babydoll, baby doll, babydolls, camisón, camison, camisones, vestido, negligé, neglige, lencería sexy, pijama, batita',
+  'Bikinis': 'bikini, bikinis, malla, mallas, traje de baño, bañador, banador, trikini, dos piezas, enteriza, verano, pileta, playa',
+  'Disfraces': 'disfraz, disfraces, cosplay, roleplay, fantasía, costume, enfermera, policía, colegiala, gatúbela, halloween',
+  'Accesorios': 'accesorio, accesorios, media, medias, liga, ligas, portaligas, antifaz, esposas, guantes, collar, gargantilla, plumas, látigo',
+  'Pijamas': 'pijama, pijamas, piyama, camisón, camison, bata, batas, salto de cama, robe, dormir, noche, short doll',
+  'Deportivos': 'deportivo, deportiva, deportivos, top deportivo, calza, calzas, legging, leggings, short, shorts, conjunto deportivo, gym, fitness, entrenamiento'
 };
 
 window.precargarKeywords = function(cat) {
