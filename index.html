@@ -3494,7 +3494,7 @@ window.renderCatalog = function() {
   const filtroColorGroup = window.activeColorGroup || '';
   let list = products.filter(p => {
     if (activeFilter !== 'Todas' && p.cat !== activeFilter) return false;
-    if (searchQuery && !_matchSearch((p.name||'')+' '+(p.cat||'')+' '+(p.keywords||'')+' '+(_CAT_KEYWORDS[p.cat]||'')+' '+(p.desc||''), searchQuery)) return false;
+    if (searchQuery && !_prodSearchHit(p, searchQuery)) return false;
     if (filtroTalla && !(p.tallas||[]).includes(filtroTalla)) return false;
     if (window.quickTallaGroup) {
       const equivalentes = TALLE_EQUIVALENCIAS[window.quickTallaGroup] || [window.quickTallaGroup];
@@ -3904,7 +3904,7 @@ window.ofertasScroll = function(dir) {
   pausarAutoScroll('ofertas-grid');
 };
 window.renderOfertas = function() {
-  const ofertasList = shuffleDiario(products.filter(p => p.descuento > 0 && p.estado !== 'agotado' && (!searchQuery || _matchSearch((p.name||'')+' '+(p.cat||'')+' '+(p.keywords||'')+' '+(_CAT_KEYWORDS[p.cat]||''), searchQuery))));
+  const ofertasList = shuffleDiario(products.filter(p => p.descuento > 0 && p.estado !== 'agotado' && (!searchQuery || _prodSearchHit(p, searchQuery))));
   const el = document.getElementById('ofertas-grid');
   const countEl = document.getElementById('ofertas-count');
   const section = document.getElementById('ofertas-section');
@@ -5088,6 +5088,45 @@ function _matchSearch(hay, q){
   });
 }
 window._matchSearch = _matchSearch;
+
+// ── BÚSQUEDA POR TALLE: si escriben un talle, mostramos todos los productos de ese talle ──
+// Normaliza un talle: mayúsculas, sin acentos ni espacios ('Único'→'UNICO', 'S / M'→'S/M')
+function _normSize(s){ return String(s==null?'':s).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,''); }
+let _SIZE_SET = null;
+function _sizeSet(){
+  if (_SIZE_SET) return _SIZE_SET;
+  const set = new Set();
+  const sel = document.getElementById('filtro-talla');   // se mantiene en sync con el selector
+  if (sel) Array.from(sel.options).forEach(o => { if (o.value) set.add(_normSize(o.value)); });
+  ['0','XS','1','S','2','M','3','L','4','XL','5','XXL','75','80','85','90','95','100','105','110','115','120','S/M','M/L','L/XL','REGULABLE','UNICO'].forEach(x => set.add(x));
+  _SIZE_SET = set; return set;
+}
+// Si lo buscado ES un talle (admite "talle M", "t m"), devuelve el talle normalizado; si no, null
+function _sizeQuery(q){
+  let s = String(q==null?'':q).trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  s = s.replace(/^TALLES?\s+/,'').replace(/^T\s+/,'').replace(/\s+/g,'');
+  return s && _sizeSet().has(s) ? s : null;
+}
+// Talles equivalentes (normalizados) según TALLE_EQUIVALENCIAS (M↔2↔90, etc.)
+function _sizeEquiv(nsz){
+  for (const g in TALLE_EQUIVALENCIAS){
+    const members = TALLE_EQUIVALENCIAS[g].map(_normSize);
+    if (members.indexOf(nsz) !== -1) return members;
+  }
+  return [nsz];
+}
+// ¿El producto coincide con la búsqueda? Si es un talle → filtra por talle; si no → por texto.
+function _prodSearchHit(p, q){
+  if (!q) return true;
+  const sz = _sizeQuery(q);
+  if (sz){
+    const eq = _sizeEquiv(sz);
+    return (p.tallas || []).some(t => eq.indexOf(_normSize(t)) !== -1);
+  }
+  const hay = (p.name||'')+' '+(p.cat||'')+' '+(p.keywords||'')+' '+(_CAT_KEYWORDS[p.cat]||'')+' '+(p.desc||'');
+  return _matchSearch(hay, q);
+}
+window._prodSearchHit = _prodSearchHit;
 
 const _CAT_KEYWORDS = {
   'Colaless': 'colaless, cola less, less, bombacha, bombachita, bombachas, tanga, tangas, colales, bombis, hilo, ropa interior, calza, culotte, less cola',
