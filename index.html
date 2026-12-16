@@ -1797,8 +1797,40 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
           <!-- Sucursal destino si eligió "a sucursal" -->
           <div id="campos-sucursal" style="display:none">
             <div style="font-size:11px;font-weight:600;color:var(--ink-mid);margin-bottom:4px">¿A qué sucursal o punto de retiro lo enviamos?</div>
-            <input type="text" id="envio-sucursal" placeholder="Sucursal o punto de retiro *" onblur="confirmarDatosEnvio()" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-family:DM Sans,sans-serif;font-size:12px;color:var(--ink);background:#fff;outline:none;margin-bottom:4px">
-            <a id="link-sucursales" href="#" target="_blank" rel="noopener" style="display:inline-block;font-size:11px;color:var(--rose);font-weight:600;text-decoration:none;margin-bottom:6px">📍 Ver sucursales cercanas ↗</a>
+            <select id="envio-provincia-suc" onchange="cargarSucursalesCorreo()" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-family:DM Sans,sans-serif;font-size:12px;color:var(--ink);background:#fff;outline:none;margin-bottom:6px">
+              <option value="">Elegí tu provincia</option>
+              <option value="C">CABA</option>
+              <option value="B">Buenos Aires</option>
+              <option value="K">Catamarca</option>
+              <option value="H">Chaco</option>
+              <option value="U">Chubut</option>
+              <option value="X">Córdoba</option>
+              <option value="W">Corrientes</option>
+              <option value="E">Entre Ríos</option>
+              <option value="P">Formosa</option>
+              <option value="Y">Jujuy</option>
+              <option value="L">La Pampa</option>
+              <option value="F">La Rioja</option>
+              <option value="M">Mendoza</option>
+              <option value="N">Misiones</option>
+              <option value="Q">Neuquén</option>
+              <option value="R">Río Negro</option>
+              <option value="A">Salta</option>
+              <option value="J">San Juan</option>
+              <option value="D">San Luis</option>
+              <option value="Z">Santa Cruz</option>
+              <option value="S">Santa Fe</option>
+              <option value="G">Santiago del Estero</option>
+              <option value="V">Tierra del Fuego</option>
+              <option value="T">Tucumán</option>
+            </select>
+            <select id="envio-sucursal-sel" onchange="elegirSucursalCorreo()" style="display:none;width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-family:DM Sans,sans-serif;font-size:12px;color:var(--ink);background:#fff;outline:none;margin-bottom:6px">
+              <option value="">Elegí la sucursal / punto de retiro</option>
+            </select>
+            <div id="sucursal-estado" style="display:none;font-size:11px;color:var(--ink-mid);margin-bottom:6px"></div>
+            <!-- Fallback manual (si la API de Correo no responde): texto libre + mapa -->
+            <input type="text" id="envio-sucursal" placeholder="Sucursal o punto de retiro *" onblur="confirmarDatosEnvio()" style="display:none;width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-family:DM Sans,sans-serif;font-size:12px;color:var(--ink);background:#fff;outline:none;margin-bottom:4px">
+            <a id="link-sucursales" href="#" target="_blank" rel="noopener" style="display:none;font-size:11px;color:var(--rose);font-weight:600;text-decoration:none;margin-bottom:6px">📍 Ver en el mapa ↗</a>
           </div>
 
           <textarea id="envio-obs" placeholder="Observaciones (opcional)" rows="2" onblur="confirmarDatosEnvio()" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-family:DM Sans,sans-serif;font-size:12px;color:var(--ink);background:#fff;outline:none;margin-bottom:6pxresize:vertical"></textarea>
@@ -4825,6 +4857,7 @@ window.checkout = async function() {
       cpDestino: window._datosBuyer?.cp || null,
       direccion: window._datosBuyer?.direccion || null,
       sucursal: window._datosBuyer?.sucursal || null,
+      sucursalCode: window._datosBuyer?.sucursalCode || null,
       tipoEnvio: window._datosBuyer?.tipo || null,
       observaciones: window._datosBuyer?.obs || null,
       items: cart.map(i => ({
@@ -4928,6 +4961,7 @@ window.checkoutTransferencia = async function() {
       cpDestino: window._datosBuyer?.cp || null,
       direccion: window._datosBuyer?.direccion || null,
       sucursal: window._datosBuyer?.sucursal || null,
+      sucursalCode: window._datosBuyer?.sucursalCode || null,
       tipoEnvio: window._datosBuyer?.tipo || null,
       observaciones: window._datosBuyer?.obs || null,
       items: cart.map(i => ({
@@ -7866,14 +7900,14 @@ window.elegirOpcionEnvio = function(nombre, precio, tipo, cp) {
   if (camposSuc) {
     camposSuc.style.display = tipo === 'sucursal' ? 'block' : 'none';
     if (tipo === 'sucursal') {
-      const link = document.getElementById('link-sucursales');
-      if (link) {
-        // Solo operamos con Correo Argentino.
-        // Búsqueda simple en el mapa (CP + Argentina para que ubique bien la zona).
-        // Muestra las sucursales y los puntos de retiro cercanos que estén en Google Maps.
-        const q = 'Correo Argentino ' + (cp || '') + ', Argentina';
-        link.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
-        link.textContent = '📍 Ver sucursales y puntos de retiro cerca ↗';
+      // Preparar el selector de sucursales reales de Correo (fallback a texto+mapa)
+      const fallback = document.getElementById('envio-sucursal');
+      if (fallback) fallback.value = '';
+      window._sucursalCode = '';
+      const provSel = document.getElementById('envio-provincia-suc');
+      if (provSel) {
+        provSel.value = _cpProvincia(cp);   // adivina CABA/Bs.As.; resto queda vacío para elegir
+        cargarSucursalesCorreo();
       }
     }
   }
@@ -7900,6 +7934,79 @@ window.seleccionarTipoEnvio = function(tipo) {
     if (campos) campos.style.display = 'none';
   }
   window._tipoEnvio = tipo;
+};
+
+// Adivina la provincia (letra MiCorreo) por CP, solo en los rangos seguros CABA/Bs.As.
+function _cpProvincia(cp){
+  const n = parseInt(String(cp||'').replace(/\D/g,'').slice(0,4), 10);
+  if (!n) return '';
+  if (n >= 1000 && n <= 1499) return 'C';   // CABA
+  if (n >= 1500 && n <= 1999) return 'B';   // Prov. Buenos Aires (GBA / La Plata)
+  return '';                                 // resto: que elija la provincia a mano
+}
+
+// Carga las sucursales reales de Correo para la provincia elegida (ordenadas por CP)
+window.cargarSucursalesCorreo = async function() {
+  const provSel = document.getElementById('envio-provincia-suc');
+  const sucSel  = document.getElementById('envio-sucursal-sel');
+  const estado  = document.getElementById('sucursal-estado');
+  const fallback= document.getElementById('envio-sucursal');
+  const linkMapa= document.getElementById('link-sucursales');
+  if (!provSel || !sucSel) return;
+  const prov = provSel.value;
+  const cp = (document.getElementById('cp-cotizador')?.value || '').trim();
+  // reset
+  sucSel.style.display = 'none';
+  sucSel.innerHTML = '<option value="">Elegí la sucursal / punto de retiro</option>';
+  if (fallback) fallback.style.display = 'none';
+  if (linkMapa) linkMapa.style.display = 'none';
+  if (!prov) { if (estado) estado.style.display = 'none'; return; }
+  if (estado) { estado.style.display = 'block'; estado.textContent = 'Buscando sucursales…'; }
+  try {
+    const r = await fetch(BACKEND + '/correo-sucursales', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provinceCode: prov, cp }),
+      signal: AbortSignal.timeout(15000)
+    });
+    const data = await r.json().catch(() => ({}));
+    const ops = (r.ok && Array.isArray(data.opciones)) ? data.opciones : [];
+    if (!ops.length) throw new Error('sin sucursales');
+    ops.forEach(function(o){
+      const label = (o.name || 'Sucursal') + (o.direccion ? ' — ' + o.direccion : '') + (o.cp ? ' (CP ' + o.cp + ')' : '');
+      const opt = document.createElement('option');
+      opt.value = o.code || label;
+      opt.textContent = label;
+      opt.dataset.label = label;
+      sucSel.appendChild(opt);
+    });
+    sucSel.style.display = 'block';
+    if (estado) estado.style.display = 'none';
+  } catch (e) {
+    // Fallback: texto libre + link al mapa
+    if (estado) { estado.style.display = 'block'; estado.textContent = 'No pudimos cargar la lista. Escribí la sucursal a mano:'; }
+    if (fallback) fallback.style.display = 'block';
+    if (linkMapa) {
+      linkMapa.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Correo Argentino ' + (cp || '') + ', Argentina');
+      linkMapa.textContent = '📍 Ver sucursales y puntos de retiro cerca ↗';
+      linkMapa.style.display = 'inline-block';
+    }
+  }
+};
+
+// Al elegir una sucursal del desplegable, guarda el nombre (para mostrar) y el código
+window.elegirSucursalCorreo = function() {
+  const sucSel = document.getElementById('envio-sucursal-sel');
+  const fallback = document.getElementById('envio-sucursal');
+  if (!sucSel) return;
+  const opt = sucSel.options[sucSel.selectedIndex];
+  if (opt && opt.value) {
+    if (fallback) fallback.value = opt.dataset.label || opt.textContent; // valor final que lee confirmarDatosEnvio
+    window._sucursalCode = opt.value;
+  } else {
+    if (fallback) fallback.value = '';
+    window._sucursalCode = '';
+  }
+  try { confirmarDatosEnvio(); } catch(e){}
 };
 
 window.confirmarDatosEnvio = function() {
@@ -7930,7 +8037,8 @@ window.confirmarDatosEnvio = function() {
     direccion = 'Sucursal: ' + sucursal + ' (CP ' + cp + ')';
   }
   const obs = document.getElementById('envio-obs')?.value.trim();
-  window._datosBuyer = { nombre, tel, email, cp, tipo, direccion, sucursal, obs };
+  const sucursalCode = (tipo === 'sucursal') ? (window._sucursalCode || '') : '';
+  window._datosBuyer = { nombre, tel, email, cp, tipo, direccion, sucursal, sucursalCode, obs };
   const okEl = document.getElementById('envio-domicilio-ok');
   if (okEl) {
     okEl.style.display = 'block';
