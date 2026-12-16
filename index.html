@@ -1794,6 +1794,13 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
             <input type="text" id="envio-provincia" autocomplete="address-level1" placeholder="Provincia *" onblur="confirmarDatosEnvio()" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-family:DM Sans,sans-serif;font-size:12px;color:var(--ink);background:#fff;outline:none;margin-bottom:6px">
           </div>
 
+          <!-- Sucursal destino si eligió "a sucursal" -->
+          <div id="campos-sucursal" style="display:none">
+            <div style="font-size:11px;font-weight:600;color:var(--ink-mid);margin-bottom:4px">¿A qué sucursal lo enviamos?</div>
+            <input type="text" id="envio-sucursal" placeholder="Sucursal / localidad de retiro *" onblur="confirmarDatosEnvio()" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-family:DM Sans,sans-serif;font-size:12px;color:var(--ink);background:#fff;outline:none;margin-bottom:4px">
+            <a id="link-sucursales" href="#" target="_blank" rel="noopener" style="display:inline-block;font-size:11px;color:var(--rose);font-weight:600;text-decoration:none;margin-bottom:6px">📍 Ver sucursales cercanas ↗</a>
+          </div>
+
           <textarea id="envio-obs" placeholder="Observaciones (opcional)" rows="2" onblur="confirmarDatosEnvio()" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-family:DM Sans,sans-serif;font-size:12px;color:var(--ink);background:#fff;outline:none;margin-bottom:6pxresize:vertical"></textarea>
         </div>
 
@@ -4817,6 +4824,7 @@ window.checkout = async function() {
       email: window._datosBuyer?.email || null,
       cpDestino: window._datosBuyer?.cp || null,
       direccion: window._datosBuyer?.direccion || null,
+      sucursal: window._datosBuyer?.sucursal || null,
       tipoEnvio: window._datosBuyer?.tipo || null,
       observaciones: window._datosBuyer?.obs || null,
       items: cart.map(i => ({
@@ -4919,6 +4927,7 @@ window.checkoutTransferencia = async function() {
       email: window._datosBuyer?.email || null,
       cpDestino: window._datosBuyer?.cp || null,
       direccion: window._datosBuyer?.direccion || null,
+      sucursal: window._datosBuyer?.sucursal || null,
       tipoEnvio: window._datosBuyer?.tipo || null,
       observaciones: window._datosBuyer?.obs || null,
       items: cart.map(i => ({
@@ -7883,9 +7892,21 @@ window.elegirOpcionEnvio = function(nombre, precio, tipo, cp) {
   window._tipoEnvio = tipo;
   window._servicioEnvio = nombre;
 
-  // Show domicilio fields if needed
+  // Mostrar los campos según el tipo elegido
   const campos = document.getElementById('campos-domicilio');
   if (campos) campos.style.display = tipo === 'domicilio' ? 'block' : 'none';
+  const camposSuc = document.getElementById('campos-sucursal');
+  if (camposSuc) {
+    camposSuc.style.display = tipo === 'sucursal' ? 'block' : 'none';
+    if (tipo === 'sucursal') {
+      const link = document.getElementById('link-sucursales');
+      if (link) {
+        const marca = /correo/i.test(nombre) ? 'Correo Argentino' : 'Andreani';
+        link.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('sucursal ' + marca + ' ' + (cp || ''));
+        link.textContent = '📍 Ver sucursales de ' + marca + ' cerca ↗';
+      }
+    }
+  }
 
   // Show form
   document.getElementById('form-datos-envio').style.display = 'block';
@@ -7923,6 +7944,7 @@ window.confirmarDatosEnvio = function() {
   if (!cp || cp.length < 4) return false;
   const tipo = window._tipoEnvio || 'sucursal';
   let direccion = '';
+  let sucursal = '';
   if (tipo === 'domicilio') {
     const calle = document.getElementById('envio-calle')?.value.trim();
     const piso = document.getElementById('envio-piso')?.value.trim();
@@ -7931,14 +7953,19 @@ window.confirmarDatosEnvio = function() {
     const provincia = document.getElementById('envio-provincia')?.value.trim();
     if (!calle || !localidad || !provincia) return false;
     direccion = calle + (piso ? ' Piso ' + piso : '') + (depto ? ' Dpto ' + depto : '') + ', ' + localidad + ', ' + provincia;
+  } else {
+    // A sucursal: exigir la sucursal de retiro
+    sucursal = document.getElementById('envio-sucursal')?.value.trim() || '';
+    if (!sucursal) return false;
+    direccion = 'Sucursal: ' + sucursal + ' (CP ' + cp + ')';
   }
   const obs = document.getElementById('envio-obs')?.value.trim();
-  window._datosBuyer = { nombre, tel, email, cp, tipo, direccion, obs };
+  window._datosBuyer = { nombre, tel, email, cp, tipo, direccion, sucursal, obs };
   const okEl = document.getElementById('envio-domicilio-ok');
   if (okEl) {
     okEl.style.display = 'block';
     const precio = envioSeleccionado?.precio || 0;
-    okEl.innerHTML = '✓ ' + nombre + ' · ' + (tipo === 'domicilio' ? 'A domicilio — ' + (direccion || '') : 'A sucursal — CP ' + cp) + (precio ? ' · $' + Math.round(precio).toLocaleString('es-AR') : '');
+    okEl.innerHTML = '✓ ' + nombre + ' · ' + (tipo === 'domicilio' ? 'A domicilio — ' + (direccion || '') : 'A sucursal — ' + sucursal) + (precio ? ' · $' + Math.round(precio).toLocaleString('es-AR') : '');
   }
   return true;
 };
