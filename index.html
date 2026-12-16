@@ -15,7 +15,7 @@
 
 <!-- SEO Básico -->
 <meta name="robots" content="index, follow">
-<meta name="description" content="Comprar lencería online en Argentina 🌸 Conjuntos, colaless, bodys, tops y babydoll de diseño. Envío a todo el país con Andreani. Pagá con MercadoPago. ¡Entrá y encontrá tu talle!">
+<meta name="description" content="Comprar lencería online en Argentina 🌸 Conjuntos, colaless, bodys, tops y babydoll de diseño. Envío a todo el país con Correo Argentino. Pagá con MercadoPago. ¡Entrá y encontrá tu talle!">
 <meta name="keywords" content="lencería argentina, comprar lencería online, lencería de diseño argentina, conjuntos de lencería, bodys lencería, babydoll argentina, colaless, bombacha diseño, ropa interior mujer argentina, lencería Castelar, lencería GBA, lencería envío todo el país, Diamantina lencería">
 <meta name="author" content="Diamantina Lencería">
 <meta name="robots" content="index, follow">
@@ -1624,7 +1624,7 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
         <div style="font-family:Cormorant Garamond,serif;font-size:22px;font-weight:300;font-style:italic;color:var(--ink)">Envíos</div>
       </div>
       <div style="font-size:14px;color:var(--ink-mid);line-height:1.9">
-        <p style="margin-bottom:10px">Realizamos envíos a <strong>todo el país</strong> a través de Andreani.</p>
+        <p style="margin-bottom:10px">Realizamos envíos a <strong>todo el país</strong> a través de Correo Argentino.</p>
         <div style="background:var(--surface-2);border-radius:var(--radius-sm);padding:14px;margin-bottom:12px">
           <div id="politica-precios-envio" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px">
             <div><strong>CABA</strong><br><span style="color:var(--rose)" id="pol-caba">$3.500</span> · 2-3 días hábiles</div>
@@ -2037,7 +2037,7 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
       <div style="font-size:13px;font-weight:500;color:var(--ink)">Configuración de envíos</div>
       <button onclick="saveEnvios()" style="padding:6px 14px;background:var(--rose);border:none;border-radius:var(--radius-sm);color:#fff;font-family:DM Sans,sans-serif;font-size:12px;font-weight:500;cursor:pointer">Guardar</button>
     </div>
-    <div style="font-size:11px;color:var(--ink-light);margin-bottom:12px">Peso y tamaño por categoría — esto es lo que usa el cotizador real para calcular el costo de envío (Correo Argentino / Andreani) según el código postal.</div>
+    <div style="font-size:11px;color:var(--ink-light);margin-bottom:12px">Peso y tamaño por categoría — esto es lo que usa el cotizador real para calcular el costo de envío (Correo Argentino) según el código postal.</div>
     <div id="dims-por-categoria" style="overflow-x:auto;margin-bottom:14px">
       <table style="border-collapse:collapse;font-size:12px;width:100%">
         <tr>
@@ -7732,40 +7732,7 @@ async function tarifasCorreo(cpO, cpD, pesoRealG, alto, ancho, largo, valor) {
   }
 }
 
-async function tarifasAndreani(cpO, cpD, pesoRealG, alto, ancho, largo, valor) {
-  // 1) Intentar la cotización REAL vía backend (login a Andreani)
-  try {
-    const r = await fetch(BACKEND + '/andreani-cotizar', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cpDestino: String(cpD), peso: (Number(pesoRealG)||300)/1000, largo: Math.round(largo), ancho: Math.round(ancho), alto: Math.round(alto) }),
-      signal: AbortSignal.timeout(15000)
-    });
-    if (!r.ok) throw new Error('backend ' + r.status);
-    const data = await r.json();
-    if (!data || !(Number(data.precio) > 0)) throw new Error('sin precio');
-    const nom = String(data.nombre || 'Andreani');
-    return [{
-      name: nom.toLowerCase().indexOf('andreani') !== -1 ? nom : 'Andreani – ' + nom,
-      price: Math.round(Number(data.precio)),
-      days: data.plazo ? (String(data.plazo).match(/d[ií]a/i) ? String(data.plazo) : data.plazo + ' días hábiles') : '3–5 días hábiles',
-      tipo: nom.toLowerCase().indexOf('domicilio') !== -1 ? 'domicilio' : 'sucursal'
-    }];
-  } catch(e) {
-    // 2) Respaldo: estimación local
-    const seg = valor > 0 ? Math.round(valor * 0.01) : 0;
-    const kg = calcPesoCarrito((Number(pesoRealG)||300)/1000, alto, ancho, largo) / 1000;
-    // Misma curva de peso aplanada que Correo
-    const fp = kg<=1?1 : kg<=2?1.02 : kg<=3?1.08 : kg<=5?1.2 : kg<=10?1.4 : 1.7;
-    const cp2 = parseInt((String(cpD)+'0000').slice(0,4));
-    let baseSuc, baseDom;
-    if (cp2>=1000&&cp2<=1999) { baseSuc=8475; baseDom=9335; }
-    else { baseSuc=9745; baseDom=13730; }
-    return [
-      {name:'Andreani – A sucursal', price: Math.round(baseSuc*fp)+seg, days:'3–5 días hábiles', tipo:'sucursal'},
-      {name:'Andreani – A domicilio', price: Math.round(baseDom*fp)+seg, days:'3–5 días hábiles', tipo:'domicilio'}
-    ];
-  }
-}
+// (Andreani eliminado: la tienda opera solo con Correo Argentino)
 
 // ── ENVÍO EXPRESS UBER MOTO (zona Castelar) ──────────────────────────────────
 // Lista fija de códigos postales dentro de ~9 km de Castelar (CP 1712). Si el CP del
@@ -7888,7 +7855,7 @@ window.elegirOpcionEnvio = function(nombre, precio, tipo, cp) {
   // domicilio/sucursal y el CP del despacho) pero con precio 0.
   const _cyberOn = (typeof cyberActivo === 'function') && cyberActivo();
   const precioFinal = _cyberOn ? 0 : precio;
-  envioSeleccionado = { tipo: 'andreani', zona: nombre + ' (CP ' + cp + ')', precio: precioFinal };
+  envioSeleccionado = { tipo: 'correo', zona: nombre + ' (CP ' + cp + ')', precio: precioFinal };
   window._tipoEnvio = tipo;
   window._servicioEnvio = nombre;
 
@@ -7901,10 +7868,10 @@ window.elegirOpcionEnvio = function(nombre, precio, tipo, cp) {
     if (tipo === 'sucursal') {
       const link = document.getElementById('link-sucursales');
       if (link) {
-        const marca = /correo/i.test(nombre) ? 'Correo Argentino' : 'Andreani';
+        // Solo operamos con Correo Argentino.
         // Búsqueda simple en el mapa (CP + Argentina para que ubique bien la zona).
         // Muestra las sucursales y los puntos de retiro cercanos que estén en Google Maps.
-        const q = marca + ' ' + (cp || '') + ', Argentina';
+        const q = 'Correo Argentino ' + (cp || '') + ', Argentina';
         link.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
         link.textContent = '📍 Ver sucursales y puntos de retiro cerca ↗';
       }
@@ -8722,7 +8689,7 @@ if (_navLogo && _loaderLogo) _loaderLogo.src = _navLogo.src;
       <!-- PRECIOS DE ENVÍO -->
       <div style="background:#fff;border:1px solid var(--border);border-radius:var(--radius-sm);padding:1.5rem">
         <div style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:1.2rem;padding-bottom:8px;border-bottom:1px solid var(--border)">🚚 Precios de envío estimados</div>
-        <div style="font-size:11px;color:var(--ink-light);margin-bottom:12px">Se muestran cuando la API de Andreani no responde. Actualizalos cuando cambien las tarifas.</div>
+        <div style="font-size:11px;color:var(--ink-light);margin-bottom:12px">Se muestran cuando la API de Correo Argentino no responde. Actualizalos cuando cambien las tarifas.</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px">
           <div>
             <div style="font-size:12px;font-weight:600;color:var(--ink-mid);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">CABA</div>
