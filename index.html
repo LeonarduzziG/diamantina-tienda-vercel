@@ -7837,25 +7837,27 @@ window.cotizarEnvioCarrito = async function() {
   const allOpts = correoOpts.slice().sort(function(a,b){ return a.price - b.price; });
 
   const _cyberOn = (typeof cyberActivo === 'function') && cyberActivo();
-  let resHtml = '<div style="font-size:11px;color:var(--ink-light);margin-bottom:6px">CP ' + cp + ' · ' + Math.round(totalPesoKg*1000) + 'g — Elegí una opción:</div>';
+  let resHtml = '<div style="font-size:11px;color:var(--ink-light);margin-bottom:4px">CP ' + cp + ' · ' + Math.round(totalPesoKg*1000) + 'g</div>'
+    + '<div id="envio-reminder" style="font-size:11.5px;font-weight:600;color:var(--rose);margin-bottom:6px">👇 Tocá una opción para elegir tu envío</div>';
   if (_cyberOn) resHtml = '<div style="font-size:11px;font-weight:700;color:#0a8f9e;background:rgba(0,229,255,0.12);border-radius:var(--radius-sm);padding:6px 8px;margin-bottom:6px">⚡ Cyber Monday: el envío es GRATIS, elegí domicilio o sucursal igual así sabemos cómo despacharte</div>' + resHtml;
   allOpts.forEach(function(opt, idx) {
     const isBest = idx === 0;
-    const borderColor = isBest ? 'var(--rose)' : 'var(--border)';
-    const bg = isBest ? 'var(--rose-pale)' : '#fff';
-    const priceColor = isBest ? 'var(--rose)' : 'var(--ink)';
     const icon = opt.name.indexOf('Correo') !== -1 ? '📬' : '🚚';
     const safeName = opt.name.replace(/\\/g,'').replace(/'/g,'');
     const precioHtml = _cyberOn
       ? '<div style="text-align:right"><div style="font-size:11px;color:var(--ink-light);text-decoration:line-through">$'+Math.round(opt.price).toLocaleString('es-AR')+'</div><div style="font-size:15px;font-weight:700;color:#0a8f9e">GRATIS</div></div>'
-      : '<div style="font-size:16px;font-weight:700;color:'+priceColor+'">$'+Math.round(opt.price).toLocaleString('es-AR')+'</div>';
-    resHtml += '<div onclick="elegirOpcionEnvio(\''+safeName+'\','+opt.price+',\''+opt.tipo+'\',\''+cp+'\''+')" style="cursor:pointer;padding:8px 10px;border-radius:var(--radius-sm);border:2px solid '+borderColor+';background:'+bg+';margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;transition:all 0.2s">'
+      : '<div style="font-size:16px;font-weight:700;color:var(--ink)">$'+Math.round(opt.price).toLocaleString('es-AR')+'</div>';
+    // Sin resaltar al inicio: todas neutras. La marca aparece al tocar (marcarOpcionEnvio).
+    resHtml += '<div class="envio-opt" onclick="elegirOpcionEnvio(\''+safeName+'\','+opt.price+',\''+opt.tipo+'\',\''+cp+'\');marcarOpcionEnvio(this)" style="cursor:pointer;padding:8px 10px;border-radius:var(--radius-sm);border:2px solid var(--border);background:#fff;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;transition:all 0.2s">'
       + '<div>'
       + (isBest ? '<div style="font-size:10px;font-weight:700;color:var(--rose);margin-bottom:2px">⭐ MÁS ECONÓMICO</div>' : '')
       + '<div style="font-size:12px;font-weight:600;color:var(--ink)">'+icon+' '+opt.name+'</div>'
       + '<div style="font-size:11px;color:var(--ink-light)">'+opt.days+'</div>'
       + '</div>'
+      + '<div style="display:flex;align-items:center;gap:8px">'
       + precioHtml
+      + '<div class="envio-opt-check" style="display:none;font-size:11px;font-weight:700;color:var(--rose);white-space:nowrap">✓ Elegida</div>'
+      + '</div>'
       + '</div>';
   });
   resCont.innerHTML = resHtml;
@@ -7883,6 +7885,23 @@ window.cotizarEnvioCarrito = async function() {
 
 }
 
+
+// Marca visualmente la opción de envío que el cliente tocó (y desmarca el resto)
+window.marcarOpcionEnvio = function(el) {
+  try {
+    document.querySelectorAll('#res-cotizador .envio-opt').forEach(function(c){
+      c.style.borderColor = 'var(--border)';
+      c.style.background = '#fff';
+      var chk = c.querySelector('.envio-opt-check'); if (chk) chk.style.display = 'none';
+    });
+    if (el) {
+      el.style.borderColor = 'var(--rose)';
+      el.style.background = 'var(--rose-pale)';
+      var c2 = el.querySelector('.envio-opt-check'); if (c2) c2.style.display = 'block';
+    }
+    var rem = document.getElementById('envio-reminder'); if (rem) rem.style.display = 'none';
+  } catch(e){}
+};
 
 window.elegirOpcionEnvio = function(nombre, precio, tipo, cp) {
   // Durante Cyber Monday el envío es gratis: guardamos la opción elegida (para saber
