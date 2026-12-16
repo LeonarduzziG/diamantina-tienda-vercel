@@ -1796,8 +1796,8 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
 
           <!-- Sucursal destino si eligió "a sucursal" -->
           <div id="campos-sucursal" style="display:none">
-            <div style="font-size:11px;font-weight:600;color:var(--ink-mid);margin-bottom:4px">¿A qué sucursal lo enviamos?</div>
-            <input type="text" id="envio-sucursal" placeholder="Sucursal / localidad de retiro *" onblur="confirmarDatosEnvio()" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-family:DM Sans,sans-serif;font-size:12px;color:var(--ink);background:#fff;outline:none;margin-bottom:4px">
+            <div style="font-size:11px;font-weight:600;color:var(--ink-mid);margin-bottom:4px">¿A qué sucursal o punto de retiro lo enviamos?</div>
+            <input type="text" id="envio-sucursal" placeholder="Sucursal o punto de retiro *" onblur="confirmarDatosEnvio()" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-family:DM Sans,sans-serif;font-size:12px;color:var(--ink);background:#fff;outline:none;margin-bottom:4px">
             <a id="link-sucursales" href="#" target="_blank" rel="noopener" style="display:inline-block;font-size:11px;color:var(--rose);font-weight:600;text-decoration:none;margin-bottom:6px">📍 Ver sucursales cercanas ↗</a>
           </div>
 
@@ -7901,9 +7901,14 @@ window.elegirOpcionEnvio = function(nombre, precio, tipo, cp) {
     if (tipo === 'sucursal') {
       const link = document.getElementById('link-sucursales');
       if (link) {
-        const marca = /correo/i.test(nombre) ? 'Correo Argentino' : 'Andreani';
-        link.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('sucursal ' + marca + ' ' + (cp || ''));
-        link.textContent = '📍 Ver sucursales de ' + marca + ' cerca ↗';
+        const esCorreo = /correo/i.test(nombre);
+        const marca = esCorreo ? 'Correo Argentino' : 'Andreani';
+        // Incluye también los puntos de retiro de terceros (Paq.ar / HOP), no solo sucursales propias
+        const q = esCorreo
+          ? 'Correo Argentino OR Punto Paq.ar ' + (cp || '')
+          : 'Andreani OR Punto HOP Andreani ' + (cp || '');
+        link.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+        link.textContent = '📍 Ver sucursales y puntos de retiro de ' + marca + ' cerca ↗';
       }
     }
   }
