@@ -7901,14 +7901,12 @@ window.elegirOpcionEnvio = function(nombre, precio, tipo, cp) {
     if (tipo === 'sucursal') {
       const link = document.getElementById('link-sucursales');
       if (link) {
-        const esCorreo = /correo/i.test(nombre);
-        const marca = esCorreo ? 'Correo Argentino' : 'Andreani';
-        // Incluye también los puntos de retiro de terceros (Paq.ar / HOP), no solo sucursales propias
-        const q = esCorreo
-          ? 'Correo Argentino OR Punto Paq.ar ' + (cp || '')
-          : 'Andreani OR Punto HOP Andreani ' + (cp || '');
+        const marca = /correo/i.test(nombre) ? 'Correo Argentino' : 'Andreani';
+        // Búsqueda simple en el mapa (CP + Argentina para que ubique bien la zona).
+        // Muestra las sucursales y los puntos de retiro cercanos que estén en Google Maps.
+        const q = marca + ' ' + (cp || '') + ', Argentina';
         link.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
-        link.textContent = '📍 Ver sucursales y puntos de retiro de ' + marca + ' cerca ↗';
+        link.textContent = '📍 Ver sucursales y puntos de retiro cerca ↗';
       }
     }
   }
