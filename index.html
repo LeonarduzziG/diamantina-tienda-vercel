@@ -7969,6 +7969,7 @@ window.cargarSucursalesCorreo = async function() {
       signal: AbortSignal.timeout(15000)
     });
     const data = await r.json().catch(() => ({}));
+    if (data && data.debug) console.warn('correo-sucursales debug:', data.debug); // diagnóstico temporal
     const ops = (r.ok && Array.isArray(data.opciones)) ? data.opciones : [];
     if (!ops.length) throw new Error('sin sucursales');
     ops.forEach(function(o){
