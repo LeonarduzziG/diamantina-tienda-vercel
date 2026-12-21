@@ -1085,7 +1085,7 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
 
   <!-- TRUST BAR -->
   <div class="trust-bar">
-    <div class="trust-item">🚚 <span><strong>Envío gratis</strong> desde $65.000 CABA/GBA · $85.000 resto</span></div>
+    <div class="trust-item">🚚 <span><strong>Envío gratis</strong> en compras desde <span id="trust-gratis-val">$59.900</span></span></div>
     <div class="trust-item">🔒 <span><strong>Pagá seguro</strong> con MercadoPago</span></div>
     <div class="trust-item">🔄 <span><strong>Cambios</strong> sin complicaciones</span></div>
     <div class="trust-item">💬 <span><strong>Atención</strong> por WhatsApp</span></div>
@@ -2077,7 +2077,7 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
     </div>
     <div style="display:flex;align-items:center;gap:10px;padding-top:10px;border-top:1px solid var(--border)">
       <label style="font-size:12px;color:var(--ink-mid)">Envío gratis desde $</label>
-      <input type="number" id="envio-gratis-min" placeholder="80000" style="width:120px;padding:7px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-family:DM Sans,sans-serif;font-size:13px;color:var(--ink);background:var(--surface-2);outline:none">
+      <input type="number" id="envio-gratis-min" placeholder="59900" style="width:120px;padding:7px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-family:DM Sans,sans-serif;font-size:13px;color:var(--ink);background:var(--surface-2);outline:none">
       <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
         <input type="checkbox" id="envio-gratis-activo" style="width:16px;height:16px;cursor:pointer">
         <span style="font-size:12px;color:var(--ink-mid)">Activar</span>
@@ -4112,6 +4112,7 @@ window.openProdModal = function(id) {
   } else {
     document.getElementById('pm-price').textContent = '$' + Number(p.price).toLocaleString('es-AR');
   }
+  try { actualizarNotaEnvioGratis(); } catch(e){}
   // Show cuotas in modal
   const pmCuotasEl = document.getElementById('pm-cuotas-info');
   if (pmCuotasEl) {
@@ -4622,7 +4623,7 @@ function updateCartUI() {
   const gratisActivo = cfg.gratisActivo || false;
   const cpActual = parseInt(window._cpCotizador || '0');
   const esCABAGBA = cpActual >= 1000 && cpActual <= 1999;
-  const minGratis = esCABAGBA ? 65000 : 85000;
+  const minGratis = Number(cfg.gratisMin) || 59900;
   const zonaLabel = esCABAGBA ? 'CABA y GBA' : 'todo el país';
   if (gratisActivo && total >= minGratis && typeof envioSeleccionado !== 'undefined' && envioSeleccionado) {
     envioSeleccionado = { ...envioSeleccionado, precio: 0 };
@@ -4634,7 +4635,7 @@ function updateCartUI() {
   const gratisActivo2 = cfg2.gratisActivo || false;
   // Sin CP cargado: asumimos CABA/GBA ($65.000). Al cargar el CP se ajusta solo.
   const _tieneCP = cpActual >= 1000;
-  const minGratis2 = (!_tieneCP || esCABAGBA) ? 65000 : 85000;
+  const minGratis2 = Number(cfg2.gratisMin) || 59900;
   const bannerEl = document.getElementById('envio-gratis-banner');
   const progresoEl = document.getElementById('envio-gratis-progreso');
   const barEl = document.getElementById('envio-gratis-bar');
@@ -4657,9 +4658,7 @@ function updateCartUI() {
       if (bannerEl) bannerEl.style.display = 'none';
       const falta = minGratis2 - total;
       const faltaStr = '<strong style="color:var(--rose);font-size:16px;font-weight:700">$' + falta.toLocaleString('es-AR') + '</strong>';
-      const msg = cpActual > 0
-        ? 'Te faltan ' + faltaStr + ' para envío gratis (' + zonaLabel + ')'
-        : 'Te faltan ' + faltaStr + ' para envío gratis (desde $65.000 CABA/GBA · desde $85.000 resto del país)';
+      const msg = 'Te faltan ' + faltaStr + ' para envío gratis';
       if (progresoEl) { progresoEl.style.display = 'block'; progresoEl.innerHTML = msg; }
       if (fillEl) { fillEl.style.width = pct + '%'; fillEl.style.background = 'var(--rose)'; }
     }
@@ -6811,7 +6810,22 @@ document.querySelectorAll('.talla-cb').forEach(cb => cb.addEventListener('change
 
 // ── BANNER ──
 // ── ENVÍOS CONFIG ──
-window._envioConfig = { caba:3500, gba:4500, interior:6000, sur:7000, gratisMin:80000, gratisActivo:false };
+window._envioConfig = { caba:3500, gba:4500, interior:6000, sur:7000, gratisMin:59900, gratisActivo:false };
+
+// Muestra la nota "Envío gratis desde $X" en el detalle del producto,
+// usando el valor del admin. Solo si el envío gratis está activado.
+window.actualizarNotaEnvioGratis = function() {
+  const el = document.getElementById('pm-envio-gratis');
+  if (!el) return;
+  const cfg = window._envioConfig || {};
+  if (cfg.gratisActivo && Number(cfg.gratisMin) > 0) {
+    const val = document.getElementById('pm-envio-gratis-val');
+    if (val) val.textContent = '$' + Number(cfg.gratisMin).toLocaleString('es-AR');
+    el.style.display = 'flex';
+  } else {
+    el.style.display = 'none';
+  }
+};
 
 function loadEnvioConfig() {
   db.ref('config/envios').on('value', (snap) => {
@@ -6826,8 +6840,11 @@ function loadEnvioConfig() {
       const polSur = document.getElementById('pol-sur'); if (polSur && data.sur) polSur.textContent = fmt(data.sur);
       const gMin = document.getElementById('envio-gratis-min');
       if (gMin && data.gratisMin) gMin.value = data.gratisMin;
+      const trustGV = document.getElementById('trust-gratis-val');
+      if (trustGV && data.gratisMin) trustGV.textContent = '$' + Number(data.gratisMin).toLocaleString('es-AR');
       const gActivo = document.getElementById('envio-gratis-activo');
       if (gActivo) gActivo.checked = !!data.gratisActivo;
+      try { actualizarNotaEnvioGratis(); } catch(e){}
     }
   });
 }
@@ -6949,7 +6966,7 @@ window.saveEnvios = async function() {
   const prev = window._envioConfig || {};
   const cfg = {
     ...prev,
-    gratisMin: parseInt(document.getElementById('envio-gratis-min').value) || 80000,
+    gratisMin: parseInt(document.getElementById('envio-gratis-min').value) || 59900,
     gratisActivo: document.getElementById('envio-gratis-activo').checked
   };
   await db.ref('config/envios').set(cfg);
@@ -8534,6 +8551,8 @@ if (_navLogo && _loaderLogo) _loaderLogo.src = _navLogo.src;
         <div class="pm-cat" id="pm-cat"></div>
         <div class="pm-name" id="pm-name"></div>
         <div class="pm-price" id="pm-price"></div>
+        <!-- Nota de envío gratis (se muestra según el valor del admin) -->
+        <div id="pm-envio-gratis" style="display:none;align-items:center;gap:9px;background:#EAF3DE;border:1px solid #cfe3b8;border-radius:9px;padding:10px 13px"><span style="font-size:18px">🚚</span><span style="font-size:13.5px;color:#3B6D11;font-weight:600;line-height:1.3">¡Envío <strong>GRATIS</strong> en compras desde <span id="pm-envio-gratis-val">$59.900</span>!</span></div>
         <div id="pm-cuotas-info" style="display:none;font-size:13px;color:var(--rose);font-weight:500;background:var(--rose-pale);padding:7px 12px;border-radius:var(--radius-sm);border:1px solid var(--rose-light)"></div>
         <!-- PACK SELECTOR -->
         <div id="pm-pack-selector" style="display:none;margin-top:8px">
