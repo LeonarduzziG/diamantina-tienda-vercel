@@ -341,9 +341,9 @@ nav{position:sticky;top:0;z-index:200;background:rgba(254,251,253,0.97);backdrop
 .carousel-dots{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:10}
 .carousel-dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,0.5);cursor:pointer;transition:background var(--tr);border:none;padding:0}
 .carousel-dot.active{background:#fff}
-.prod-modal-info{padding:2rem;flex:1;min-width:0;height:100%;display:flex;flex-direction:column;overflow:hidden}
+.prod-modal-info{padding:2rem;flex:1;min-width:0;height:100%;display:flex;flex-direction:column;overflow-y:auto}
 .pm-top-fixed{display:flex;flex-direction:column;gap:14px;flex-shrink:0}
-.pm-scroll-area{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.pm-scroll-area{overflow-y:visible;display:flex;flex-direction:column;gap:14px;margin-top:14px}
 .pm-cat{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--rose);opacity:0.8}
 .pm-name{font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:300;line-height:1.2;color:var(--ink)}
 .pm-desc{font-size:14px;color:var(--ink-mid);line-height:1.7}
@@ -1321,7 +1321,7 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
       </div>
     </div>
       <select id="filtro-talla" onchange="renderCatalog()" style="padding:6px 10px;border:1px solid var(--border-strong);border-radius:999px;background:transparent;font-family:DM Sans,sans-serif;font-size:13px;color:var(--ink-mid);outline:none;cursor:pointer">
-        <option value="">Todas las tallas</option>
+        <option value="">Todos los talles</option>
         <option value="0">0</option>
         <option value="XS">XS</option><option value="1">1</option>
         <option value="S">S</option><option value="2">2</option><option value="Regulable">Regulable</option><option value="Único">Talle único</option><option value="S/M">S/M</option><option value="M/L">M/L</option><option value="L/XL">L/XL</option>
@@ -1410,7 +1410,7 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
         <div style="font-family:Cormorant Garamond,serif;font-size:28px;font-weight:300;font-style:italic;color:var(--ink)">Guía de talles</div>
         <button onclick="openGuiaModal()" style="display:flex;align-items:center;gap:6px;padding:9px 18px;background:var(--rose);border:none;border-radius:999px;color:#fff;font-family:DM Sans,sans-serif;font-size:13px;font-weight:500;cursor:pointer">🔍 Encontrá tu talle</button>
       </div>
-      <div style="font-size:13px;color:var(--ink-light);margin-bottom:1.5rem">Medidas en centímetros. Para el mejor ajuste, medite antes de elegir tu talla.</div>
+      <div style="font-size:13px;color:var(--ink-light);margin-bottom:1.5rem">Medidas en centímetros. Para el mejor ajuste, medite antes de elegir tu talle.</div>
 
       <div style="font-weight:500;font-size:13px;color:var(--ink);margin-bottom:8px;letter-spacing:1px;text-transform:uppercase">1. Tops y corpiños — tops, corpiños, bralettes, corsets elastizados</div>
       <div style="overflow-x:auto;margin-bottom:1.5rem">
@@ -1573,15 +1573,15 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
       <div style="font-size:11px;color:var(--ink-light);margin-bottom:1.5rem">Las medidas son aproximadas y pueden variar según el modelo y el tipo de tela.</div>
 
       <div style="background:var(--rose-pale);border-radius:var(--radius-sm);padding:12px 16px;font-size:13px;color:var(--ink-mid);line-height:1.7">
-        <strong style="color:var(--rose);font-weight:500">💡 Consejos para elegir tu talla:</strong><br>
+        <strong style="color:var(--rose);font-weight:500">💡 Consejos para elegir tu talle:</strong><br>
         • Medite con una cinta métrica sobre la ropa interior, sin apretar<br>
         • Si estás entre dos talles, elegí el más grande para mayor comodidad<br>
         • Para consultas personalizadas escribinos por WhatsApp
       </div>
       <div style="margin-top:12px">
-        <a href="https://wa.me/541155627689?text=Hola!%20Quisiera%20ayuda%20para%20elegir%20mi%20talla" target="_blank" style="display:inline-flex;align-items:center;gap:8px;padding:10px 20px;background:#25D366;border-radius:999px;color:#fff;font-size:13px;font-weight:500;text-decoration:none">
+        <a href="https://wa.me/541155627689?text=Hola!%20Quisiera%20ayuda%20para%20elegir%20mi%20talle" target="_blank" style="display:inline-flex;align-items:center;gap:8px;padding:10px 20px;background:#25D366;border-radius:999px;color:#fff;font-size:13px;font-weight:500;text-decoration:none">
           <svg viewBox="0 0 24 24" fill="#fff" width="16" height="16"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-          Consultar mi talla por WhatsApp
+          Consultar mi talle por WhatsApp
         </a>
       </div>
     </div>
@@ -2196,7 +2196,7 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
         <div style="font-size:11px;color:var(--ink-light);margin-top:4px">Separadas por coma. Ayudan a que el producto aparezca en búsquedas.</div>
       </div>
       <div class="form-field">
-        <label class="form-label">Tallas disponibles</label>
+        <label class="form-label">Talles disponibles</label>
         <div class="tallas-check">
           <label class="talla-check"><input type="checkbox" value="0" class="talla-cb"> 0</label>
           <label class="talla-check"><input type="checkbox" value="XS" class="talla-cb"> XS</label>
@@ -2240,9 +2240,9 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
         <div style="font-size:11px;color:var(--ink-light);margin-top:4px">Hacé click en un color para eliminarlo</div>
       </div>
       <div class="form-field">
-        <label class="form-label">Stock por talla (unidades)</label>
+        <label class="form-label">Stock por talle (unidades)</label>
         <div id="stock-por-talla" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px"></div>
-        <div style="font-size:11px;color:var(--ink-light);margin-top:4px">Dejá en 0 para marcar talla como agotada</div>
+        <div style="font-size:11px;color:var(--ink-light);margin-top:4px">Dejá en 0 para marcar talle como agotado</div>
       </div>
       <div class="form-field">
         <label class="form-label">Estado</label>
@@ -3629,7 +3629,7 @@ function buildCard(p, idx) {
   body.insertAdjacentHTML('beforeend', getResenaStarsHTML(p.id));
   const tallas = document.createElement('div');
   tallas.className = 'prod-tallas';
-  tallas.textContent = 'Tallas: ' + (p.tallas||[]).join(' · ');
+  tallas.textContent = 'Talles: ' + (p.tallas||[]).join(' · ');
   body.appendChild(tallas);
   const priceRow = document.createElement('div');
   priceRow.className = 'prod-price-row';
@@ -3963,7 +3963,7 @@ window.renderOfertas = function() {
       </div>
       <div class="prod-body">
         <div class="prod-name">${p.name}</div>
-        <div class="prod-tallas">Tallas: ${(p.tallas||[]).join(' · ')}</div>
+        <div class="prod-tallas">Talles: ${(p.tallas||[]).join(' · ')}</div>
         <div class="prod-price-row">
           ${precioHTML(p)}
           <button class="add-btn" onclick="event.stopPropagation();quickAdd('${p.id}')">+</button>
@@ -4463,7 +4463,7 @@ window.selectPackOption = function(option) {
 
 window.addFromModal = function() {
   if (!currentProd) return;
-  if ((currentProd.tallas||[]).length > 0 && !selectedTalla) { showToast('Elegí una talla primero', 'error'); return; }
+  if ((currentProd.tallas||[]).length > 0 && !selectedTalla) { showToast('Elegí un talle primero', 'error'); return; }
   const prodColores = Array.isArray(currentProd.colores) ? currentProd.colores : Object.values(currentProd.colores||{});
   if (prodColores.length > 0 && !window.selectedColor) { showToast('Elegí un color primero', 'error'); return; }
   if (window._packOption === 'pack' && currentProd.packQty >= 2 && currentProd.packPrice > 0) {
@@ -4694,7 +4694,7 @@ function updateCartUI() {
       <img class="cart-item-img" src="${item.img || ''}" alt="${item.name}">
       <div class="cart-item-info">
         <div class="cart-item-name">${item.name}</div>
-        <div class="cart-item-meta">Talla: ${item.talla}${item.color ? ` · <span style="display:inline-flex;align-items:center;gap:3px"><span style="width:10px;height:10px;border-radius:50%;background:${item.color.hex};border:1px solid var(--border-strong);display:inline-block"></span>${item.color.nombre}</span>` : ''} · ${item.descuento > 0 ? `<span style="text-decoration:line-through;color:var(--ink-light)">$${Number(item.precioOriginal).toLocaleString('es-AR')}</span> <span style="color:#E24B4A;font-weight:500">$${Number(item.price).toLocaleString('es-AR')}</span> <span style="background:#E24B4A;color:#fff;font-size:9px;font-weight:700;padding:1px 5px;border-radius:999px">-${item.descuento}%</span>` : `$${Number(item.price).toLocaleString('es-AR')}`} c/u</div>
+        <div class="cart-item-meta">Talle: ${item.talla}${item.color ? ` · <span style="display:inline-flex;align-items:center;gap:3px"><span style="width:10px;height:10px;border-radius:50%;background:${item.color.hex};border:1px solid var(--border-strong);display:inline-block"></span>${item.color.nombre}</span>` : ''} · ${item.descuento > 0 ? `<span style="text-decoration:line-through;color:var(--ink-light)">$${Number(item.precioOriginal).toLocaleString('es-AR')}</span> <span style="color:#E24B4A;font-weight:500">$${Number(item.price).toLocaleString('es-AR')}</span> <span style="background:#E24B4A;color:#fff;font-size:9px;font-weight:700;padding:1px 5px;border-radius:999px">-${item.descuento}%</span>` : `$${Number(item.price).toLocaleString('es-AR')}`} c/u</div>
         <div class="cart-qty">
           <button class="qty-btn" onclick="changeQty('${item.key}', -1)">−</button>
           <span class="qty-num">${item.qty}</span>
@@ -6469,7 +6469,7 @@ window.exportarCatalogo = function() {
     + '<table>'
     + '<thead><tr>'
     + '<th class="num">#</th><th>Nombre</th><th>Categoria</th>'
-    + '<th class="num">Precio</th><th>Tallas</th><th>Colores</th>'
+    + '<th class="num">Precio</th><th>Talles</th><th>Colores</th>'
     + '<th>Stock</th><th>Estado</th>'
     + '</tr></thead>'
     + '<tbody>'+rows+'</tbody>'
@@ -8575,7 +8575,7 @@ if (_navLogo && _loaderLogo) _loaderLogo.src = _navLogo.src;
         </div>
         <div>
           <div style="display:flex;align-items:center;justify-content:space-between">
-          <div class="pm-section-label">Elegí tu talla</div>
+          <div class="pm-section-label">Elegí tu talle</div>
           <button onclick="openGuiaModal()" style="font-size:11px;color:var(--rose);background:none;border:none;cursor:pointer;text-decoration:underline">🔍 Encontrá tu talle</button>
         </div>
           <div class="tallas-grid" id="pm-tallas"></div>
