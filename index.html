@@ -987,7 +987,8 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
     <button onclick="showPage('nosotras')" style="background:none;border:none;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--ink-mid);cursor:pointer;padding:4px 8px">Guía de talles</button>
     <button onclick="showPage('politicas')" style="background:none;border:none;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--ink-mid);cursor:pointer;padding:4px 8px">Políticas</button>
 
-    <button onclick="showAdminPrompt()" style="background:none;border:none;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--ink-mid);cursor:pointer;padding:4px 8px">Admin</button>
+    <!-- Botón Admin oculto: se accede con ?admin en la URL o tocando el logo 5 veces -->
+
     <button onclick="showPage('favoritos')" style="background:none;border:none;font-family:'DM Sans',sans-serif;font-size:18px;color:var(--ink-mid);cursor:pointer;line-height:1" title="Favoritos">♡</button>
     <button onclick="toggleCart()" style="display:flex;align-items:center;gap:6px;background:var(--ink);border:none;border-radius:999px;padding:8px 16px;color:#fff;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;cursor:pointer">
       🛍️ Carrito <span id="cart-count-nav" style="background:var(--rose);border-radius:999px;padding:1px 6px;font-size:11px">0</span>
@@ -1020,7 +1021,8 @@ body.cart-abierto #wa-float-wrap,body.cart-abierto #back-to-top-btn{display:none
   <button onclick="showPage('nosotras');closeMobileMenu()" style="padding:14px 1.5rem;font-size:14px;border-bottom:1px solid var(--border);text-align:left;width:100%;background:none;border-left:none;border-right:none;border-top:none;font-family:DM Sans,sans-serif;color:var(--ink-mid);cursor:pointer">Guía de talles</button>
   <button onclick="showPage('politicas');closeMobileMenu()" style="padding:14px 1.5rem;font-size:14px;border-bottom:1px solid var(--border);text-align:left;width:100%;background:none;border-left:none;border-right:none;border-top:none;font-family:DM Sans,sans-serif;color:var(--ink-mid);cursor:pointer">Políticas</button>
 
-  <button onclick="showAdminPrompt();closeMobileMenu()" style="padding:14px 1.5rem;font-size:14px;text-align:left;width:100%;background:none;border:none;font-family:DM Sans,sans-serif;color:var(--ink-mid);cursor:pointer">Admin</button>
+  <!-- Botón Admin oculto: se accede con ?admin en la URL o tocando el logo 5 veces -->
+
 </div>
 
 <!-- TIENDA -->
@@ -8261,6 +8263,25 @@ const _returnPage = (() => {
 if (_returnPage !== 'tienda' && window.location.search) {
   window.history.replaceState({}, '', window.location.pathname);
 }
+
+// ── ACCESO OCULTO AL ADMIN (el botón ya no está en el menú) ──
+// a) Por dirección secreta: diamantina.shop/?admin
+if (params.has('admin')) {
+  try { window.history.replaceState({}, '', window.location.pathname); } catch(e){}
+  setTimeout(function(){ try { showAdminPrompt(); } catch(e){} }, 400);
+}
+// b) Tocando el logo 5 veces seguidas (rápido, dentro de 1,5s entre toques)
+(function(){
+  var taps = 0, timer = null;
+  var logo = document.getElementById('nav-logo-img') || document.querySelector('.nav-logo');
+  if (!logo) return;
+  logo.addEventListener('click', function(){
+    taps++;
+    clearTimeout(timer);
+    timer = setTimeout(function(){ taps = 0; }, 1500);
+    if (taps >= 5) { taps = 0; clearTimeout(timer); try { showAdminPrompt(); } catch(e){} }
+  });
+})();
 
 // ── SEO: PRODUCT SCHEMA ──
 function injectProductSchema() {
