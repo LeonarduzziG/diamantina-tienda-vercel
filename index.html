@@ -2593,6 +2593,9 @@ window.loadConfig = function() {
     if (document.getElementById('config-envio-caba')) document.getElementById('config-envio-caba').value = envio.caba || '';
     if (document.getElementById('config-envio-gba')) document.getElementById('config-envio-gba').value = envio.gba || '';
     if (document.getElementById('config-envio-interior')) document.getElementById('config-envio-interior').value = envio.interior || '';
+    // Cross-selling global: guardar config vigente y dibujar el panel
+    window._combinaConfig = cfg.combina || {};
+    if (typeof initCombinaAdmin === 'function') initCombinaAdmin();
   });
 };
 
@@ -2608,6 +2611,86 @@ window.previewColor = function(val) {
   document.documentElement.style.setProperty('--rose', val);
 };
 
+// ════════ CROSS-SELLING GLOBAL ("Combiná con") ════════
+// Categorías donde se pueden configurar sugerencias (+ "General" como comodín).
+const CATS_COMBINA = ['Conjuntos','Tops','Bodys','Babydoll','Colaless','Bikinis','Disfraces','Accesorios','Pijamas','Deportivos'];
+const COMBINA_MAX = 6; // máximo de productos sugeridos por categoría
+window._combinaConfig = window._combinaConfig || {}; // config vigente (desde Firebase)
+window._combinaDraft = window._combinaDraft || {};   // borrador editable en el admin
+
+function _combinaProductosActivos() {
+  // Productos elegibles para sugerir (no ocultos), ordenados por nombre.
+  return (window.products || [])
+    .filter(p => p && p.estado !== 'oculto')
+    .slice()
+    .sort((a,b) => (a.name||'').localeCompare(b.name||'', 'es'));
+}
+
+// Siembra el borrador desde la config vigente y dibuja (al abrir la pestaña).
+window.initCombinaAdmin = function() {
+  const cfg = window._combinaConfig || {};
+  window._combinaDraft = {};
+  [...CATS_COMBINA, '_general'].forEach(cat => {
+    window._combinaDraft[cat] = Array.isArray(cfg[cat]) ? cfg[cat].slice() : [];
+  });
+  window.renderCombinaAdmin();
+};
+
+// Solo dibuja desde el borrador actual (no lo reinicia).
+window.renderCombinaAdmin = function() {
+  const cont = document.getElementById('combina-admin-rows');
+  if (!cont) return;
+  const activos = _combinaProductosActivos();
+  const esc = s => String(s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+  const filas = [...CATS_COMBINA, '_general'].map(cat => {
+    const label = cat === '_general' ? '⭐ General (si una categoría no tiene nada propio)' : cat;
+    const sel = window._combinaDraft[cat] || [];
+    // Chips de productos ya elegidos (en orden)
+    const chips = sel.map(id => {
+      const p = activos.find(x => x.id === id);
+      const nom = p ? p.name : '(producto eliminado)';
+      return `<span style="display:inline-flex;align-items:center;gap:5px;background:#FCE8F0;border:1px solid #f3c6da;color:#8a2a4f;border-radius:999px;padding:4px 8px 4px 10px;font-size:11px;max-width:220px">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(nom)}</span>
+        <span onclick="combinaRemove('${esc(cat)}','${esc(id)}')" title="Quitar" style="cursor:pointer;font-weight:700;color:#c94f7c;line-height:1">×</span>
+      </span>`;
+    }).join('');
+    const lleno = sel.length >= COMBINA_MAX;
+    // Dropdown para agregar (excluye los ya elegidos)
+    const opciones = activos
+      .filter(p => !sel.includes(p.id))
+      .map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.estado==='agotado'?' (agotado)':''}</option>`)
+      .join('');
+    const addCtrl = lleno
+      ? `<span style="font-size:11px;color:var(--ink-light)">Máximo ${COMBINA_MAX} productos</span>`
+      : `<select onchange="if(this.value){combinaAdd('${esc(cat)}',this.value);this.value='';}" style="padding:7px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-family:DM Sans,sans-serif;font-size:12px;color:var(--ink);background:#fff;outline:none;max-width:260px">
+          <option value="">＋ Agregar producto…</option>${opciones}
+        </select>`;
+    return `<div style="padding:12px 0;border-bottom:1px solid var(--border)">
+      <div style="font-size:12px;font-weight:600;color:var(--ink);margin-bottom:8px">${esc(label)}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px">${chips || '<span style="font-size:11px;color:var(--ink-light)">Sin productos elegidos — se usan sugerencias automáticas.</span>'}</div>
+      <div>${addCtrl}</div>
+    </div>`;
+  }).join('');
+
+  cont.innerHTML = filas;
+};
+
+window.combinaAdd = function(cat, id) {
+  if (!window._combinaDraft[cat]) window._combinaDraft[cat] = [];
+  const arr = window._combinaDraft[cat];
+  if (!arr.includes(id) && arr.length < COMBINA_MAX) arr.push(id);
+  window.renderCombinaAdmin();
+};
+
+window.combinaRemove = function(cat, id) {
+  const arr = window._combinaDraft[cat];
+  if (!arr) return;
+  const i = arr.indexOf(id);
+  if (i >= 0) arr.splice(i, 1);
+  window.renderCombinaAdmin();
+};
+
 window.guardarConfig = function() {
   const titleRaw = document.getElementById('config-hero-title')?.value.trim() || '';
   const sub = document.getElementById('config-hero-sub')?.value.trim() || '';
@@ -2620,12 +2703,20 @@ window.guardarConfig = function() {
   const envioInterior = parseInt(document.getElementById('config-envio-interior')?.value) || 6000;
   // Merge with existing envios config to preserve other fields (sur, gratisMin, etc)
   const _envActual = window._envioConfig || {};
+  // Cross-selling: armar objeto limpio desde el borrador (solo categorías con productos)
+  const combinaOut = {};
+  const draft = window._combinaDraft || {};
+  Object.keys(draft).forEach(cat => {
+    if (Array.isArray(draft[cat]) && draft[cat].length) combinaOut[cat] = draft[cat];
+  });
   db.ref().update({
     'config/hero': { title: titleRaw, sub, aviso },
     'config/apariencia': { color, heroBg, wa },
-    'config/envios': { ..._envActual, caba: envioCABA, gba: envioGBA, interior: envioInterior }
+    'config/envios': { ..._envActual, caba: envioCABA, gba: envioGBA, interior: envioInterior },
+    'config/combina': combinaOut
   }).then(() => {
     window._envioConfig = { ..._envActual, caba: envioCABA, gba: envioGBA, interior: envioInterior };
+    window._combinaConfig = combinaOut;
     applyHeroConfig({ title: titleRaw, sub, aviso });
     applyApariencia({ color, heroBg, wa });
     const ok = document.getElementById('config-save-ok');
@@ -3909,7 +4000,9 @@ window.renderNuevos = function() {
   const section = document.getElementById('nuevos-section');
   const countEl = document.getElementById('nuevos-count');
   if (!el) return;
-  const nuevos = shuffleDiario(products.filter(p => p.esNuevo && p.estado !== 'oculto' && p.estado !== 'agotado'));
+  const DIAS_NUEVO = 15;   // un producto marcado "Nuevo" dura 15 días desde su publicación
+  const limiteNuevo = Date.now() - DIAS_NUEVO * 24 * 3600 * 1000;
+  const nuevos = shuffleDiario(products.filter(p => p.esNuevo && (p.ts || 0) > limiteNuevo && p.estado !== 'oculto' && p.estado !== 'agotado'));
   if (nuevos.length === 0) { section.style.display = 'none'; return; }
   section.style.display = 'block';
   if (countEl) countEl.textContent = nuevos.length + ' producto' + (nuevos.length !== 1 ? 's' : '');
@@ -4299,28 +4392,45 @@ function renderRelacionados(prod) {
   const grid = document.getElementById('pm-relacionados-grid');
   if (!grid) return;
 
-  const complementarios = {
-    'Colaless': ['Conjuntos','Tops','Bodys'],
-    'Tops': ['Colaless','Conjuntos','Bikinis'],
-    'Conjuntos': ['Colaless','Babydoll'],
-    'Bodys': ['Colaless','Conjuntos'],
-    'Babydoll': ['Conjuntos','Colaless'],
-    'Bikinis': ['Tops','Conjuntos']
-  };
-  const catsComp = complementarios[prod.cat] || [];
+  // ── 1) Sugerencias elegidas a mano desde el Admin (cross-selling global por categoría) ──
+  const cfgC = window._combinaConfig || {};
+  const manualIds = (Array.isArray(cfgC[prod.cat]) && cfgC[prod.cat].length)
+    ? cfgC[prod.cat]
+    : (Array.isArray(cfgC._general) ? cfgC._general : []);
+  let relacionados = manualIds
+    .map(id => products.find(p => p && p.id === id))
+    .filter(p => p && p.id !== prod.id && p.estado !== 'agotado' && p.estado !== 'oculto');
+  const esManual = relacionados.length > 0;
 
-  const mismacat = products.filter(p =>
-    p.id !== prod.id && p.cat === prod.cat && p.estado !== 'agotado' && p.estado !== 'oculto'
-  ).sort(() => Math.random()-0.5).slice(0,3);
+  // ── 2) Respaldo automático (solo si esta categoría no tiene nada configurado) ──
+  let hayCross = false;
+  if (!esManual) {
+    const complementarios = {
+      'Colaless': ['Conjuntos','Tops','Bodys'],
+      'Tops': ['Colaless','Conjuntos','Bikinis'],
+      'Conjuntos': ['Colaless','Babydoll'],
+      'Bodys': ['Colaless','Conjuntos'],
+      'Babydoll': ['Conjuntos','Colaless'],
+      'Bikinis': ['Tops','Conjuntos']
+    };
+    const catsComp = complementarios[prod.cat] || [];
 
-  const cross = products.filter(p =>
-    p.id !== prod.id && catsComp.includes(p.cat) && p.estado !== 'agotado' && p.estado !== 'oculto'
-  ).sort(() => Math.random()-0.5).slice(0,3);
+    const mismacat = products.filter(p =>
+      p.id !== prod.id && p.cat === prod.cat && p.estado !== 'agotado' && p.estado !== 'oculto'
+    ).sort(() => Math.random()-0.5).slice(0,3);
 
-  const relacionados = [...mismacat, ...cross].slice(0,6);
+    const cross = products.filter(p =>
+      p.id !== prod.id && catsComp.includes(p.cat) && p.estado !== 'agotado' && p.estado !== 'oculto'
+    ).sort(() => Math.random()-0.5).slice(0,3);
+
+    hayCross = cross.length > 0;
+    relacionados = [...mismacat, ...cross];
+  }
+
+  relacionados = relacionados.slice(0,6);
 
   const titleEl = document.getElementById('pm-relacionados-title');
-  if (titleEl) titleEl.textContent = cross.length > 0 ? '✨ Completá tu look' : '👀 También te puede gustar';
+  if (titleEl) titleEl.textContent = (esManual || hayCross) ? '✨ Completá tu look' : '👀 También te puede gustar';
 
   if (!relacionados.length) {
     document.getElementById('pm-relacionados').style.display = 'none';
@@ -4359,14 +4469,31 @@ function renderRelacionadosCarrito() {
   const idsEnCarrito = new Set(cart.map(i => i.prodId || i.id));
 
   let candidatos = [];
+
+  // ── 1) Sugerencias elegidas a mano desde el Admin (cross-selling global por categoría) ──
+  const cfgC = window._combinaConfig || {};
+  const manualIds = [];
   catsEnCarrito.forEach(cat => {
-    const catsComp = complementarios[cat] || [];
-    products.filter(p =>
-      !idsEnCarrito.has(p.id) && p.estado !== 'agotado' && p.estado !== 'oculto' &&
-      (p.cat === cat || catsComp.includes(p.cat))
-    ).forEach(p => { if (!candidatos.find(c => c.id === p.id)) candidatos.push(p); });
+    if (Array.isArray(cfgC[cat])) cfgC[cat].forEach(id => { if (!manualIds.includes(id)) manualIds.push(id); });
   });
-  candidatos = candidatos.sort(() => Math.random()-0.5).slice(0,6);
+  if (Array.isArray(cfgC._general)) cfgC._general.forEach(id => { if (!manualIds.includes(id)) manualIds.push(id); });
+  manualIds.forEach(id => {
+    const p = products.find(x => x && x.id === id);
+    if (p && !idsEnCarrito.has(p.id) && p.estado !== 'agotado' && p.estado !== 'oculto' && !candidatos.find(c => c.id === p.id)) candidatos.push(p);
+  });
+
+  // ── 2) Respaldo automático (solo si no hay nada configurado para las categorías del carrito) ──
+  if (!candidatos.length) {
+    catsEnCarrito.forEach(cat => {
+      const catsComp = complementarios[cat] || [];
+      products.filter(p =>
+        !idsEnCarrito.has(p.id) && p.estado !== 'agotado' && p.estado !== 'oculto' &&
+        (p.cat === cat || catsComp.includes(p.cat))
+      ).forEach(p => { if (!candidatos.find(c => c.id === p.id)) candidatos.push(p); });
+    });
+    candidatos = candidatos.sort(() => Math.random()-0.5);
+  }
+  candidatos = candidatos.slice(0,6);
 
   if (!candidatos.length) { cont.style.display = 'none'; return; }
   cont.style.display = 'block';
@@ -5269,8 +5396,7 @@ window.saveProduct = async function() {
     packQty: packQty >= 2 ? packQty : null,
     packPrice: packPrice > 0 && packQty >= 2 ? packPrice : null,
     keywords: keywords || null,
-    peso: prodPeso, alto: prodAlto, ancho: prodAncho, largo: prodLargo,
-    ts: Date.now() };
+    peso: prodPeso, alto: prodAlto, ancho: prodAncho, largo: prodLargo };
   if (adminImgs.length > 0) {
     data.img = adminImgs[0];
     data.imgs = adminImgs;
@@ -5281,7 +5407,7 @@ window.saveProduct = async function() {
       await db.ref('productos/' + editId).update(data);
       showToast('Producto actualizado ✦');
     } else {
-      await db.ref('productos').push(data);
+      await db.ref('productos').push({ ...data, ts: Date.now() });   // ts = fecha de alta (solo al crear)
       showToast('Producto guardado ✦');
     }
     resetForm();
@@ -6848,6 +6974,13 @@ function loadEnvioConfig() {
       if (gActivo) gActivo.checked = !!data.gratisActivo;
       try { actualizarNotaEnvioGratis(); } catch(e){}
     }
+  });
+  // Cross-selling global ("Combiná con"): disponible para todos los visitantes
+  db.ref('config/combina').on('value', (snap) => {
+    window._combinaConfig = snap.val() || {};
+    // Si hay un producto abierto o el carrito visible, refrescar sugerencias
+    try { if (typeof currentProd !== 'undefined' && currentProd) renderRelacionados(currentProd); } catch(e){}
+    try { if (typeof renderRelacionadosCarrito === 'function') renderRelacionadosCarrito(); } catch(e){}
   });
 }
 
@@ -8884,6 +9017,15 @@ if (_navLogo && _loaderLogo) _loaderLogo.src = _navLogo.src;
           <button onclick="guardarCyber()" style="padding:10px 22px;background:linear-gradient(90deg,#00e5ff,#8a2be2);border:none;border-radius:var(--radius-sm);color:#fff;font-family:DM Sans,sans-serif;font-size:13px;font-weight:600;cursor:pointer">Guardar Cyber ⚡</button>
           <div id="cyber-estado" style="font-size:12px;font-weight:600"></div>
         </div>
+      </div>
+
+      <!-- CROSS-SELLING / COMBINÁ CON -->
+      <div style="background:#fff;border:1px solid var(--border);border-radius:var(--radius-sm);padding:1.5rem">
+        <div style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:0.6rem;padding-bottom:8px;border-bottom:1px solid var(--border)">🔗 Combiná con (cross-selling)</div>
+        <div style="font-size:12px;color:var(--ink-mid);line-height:1.55;margin-bottom:0.4rem">Elegí qué productos sugerir en cada categoría. Aparecen como <strong>"Completá tu look"</strong> dentro de cada producto de esa categoría y en el carrito. Hasta 6 por categoría.</div>
+        <div style="font-size:11px;color:var(--ink-light);line-height:1.5;margin-bottom:0.4rem">💡 Si dejás una categoría vacía, se muestran sugerencias automáticas (como hasta ahora). <strong>General</strong> se usa solo cuando una categoría no tiene productos propios.</div>
+        <div style="font-size:11px;color:#8a2a4f;background:#FCE8F0;border:1px solid #f3c6da;border-radius:8px;padding:8px 10px;margin-bottom:0.8rem">Acordate de tocar <strong>"Guardar todo ✦"</strong> abajo para que los cambios se apliquen.</div>
+        <div id="combina-admin-rows"></div>
       </div>
 
       <div style="display:flex;gap:10px;align-items:center">
